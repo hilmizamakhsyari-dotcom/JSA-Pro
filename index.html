@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSA Pro — Aplikasi Generator Job Safety Analysis (K3/HSE)</title>
+  <!-- Tailwind CSS & Pustaka Ekspor (jsPDF + AutoTable, ExcelJS, SheetJS) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } } };</script>
+  <style>
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #fff !important; }
+      tr, .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- HEADER / NAVBAR -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40 print:hidden border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between py-3 gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shrink-0 text-slate-950 font-black text-base">K3</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight">JSA Pro</h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-full">K3 / HSE</span>
+          </div>
+          <p class="text-xs text-slate-400">Generator Job Safety Analysis &amp; Matriks Risiko 5×5</p>
+        </div>
+      </div>
+      <div id="navActions" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 print:p-0 print:max-w-none print:space-y-4">
+
+    <!-- FORM INPUT & AI GENERATOR -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print:hidden">
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            Generator JSA Cerdas (Standar K3 Indonesia &amp; ISO 45001)
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">Isi detail pekerjaan lalu klik Generate AI, atau pilih templat cepat dan ubah sesuai kondisi lapangan.</p>
+        </div>
+        <button type="button" onclick="confirmResetDocument()" class="px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-lg transition cursor-pointer shrink-0">Reset / Dokumen Baru</button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-5">
+        <!-- Templat Bawaan -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Templat Cepat Siap Pakai:</label>
+          <div id="builtinTemplatesBar" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Templat Kontraktor & Impor Excel -->
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Templat Cepat Siap Pakai Kontraktor:</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="inputExcelTemplate" type="file" accept=".xlsx,.xls,.csv" onchange="handleExcelTemplateUpload(event)" class="hidden">
+              <button type="button" onclick="downloadSampleContractorExcel()" title="Unduh Format Excel JSA standar 3 Worksheet" class="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition cursor-pointer">📥 Format Excel</button>
+              <button type="button" onclick="$('inputExcelTemplate').click()" title="Unggah file Excel (.xlsx, .xls, .csv) acuan kontraktor" class="px-2.5 py-1 text-[11px] font-bold text-teal-900 bg-teal-100 hover:bg-teal-200 border border-teal-300 rounded-lg transition cursor-pointer">📤 Unggah Excel Acuan</button>
+              <span id="contractorTemplatesCount" class="px-2 py-0.5 text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200 rounded-full">0 Tersimpan</span>
+            </div>
+          </div>
+          <div id="contractorTemplatesContainer" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Grid Metadata, Penanggung Jawab & Logo -->
+        <div id="metaInputsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4"></div>
+        <div id="approverInputsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100"></div>
+        <div id="logoUploadsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100"></div>
+
+        <!-- Pilihan Cepat APD & PTW -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-slate-700">Pilih Cepat APD Wajib:</span>
+              <button type="button" onclick="promptAddTag('apd')" class="text-[11px] font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2 py-1 rounded-lg cursor-pointer">+ APD Kustom</button>
+            </div>
+            <div id="apdPresetChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-slate-700">Pilih Cepat Izin Kerja (PTW):</span>
+              <button type="button" onclick="promptAddTag('ptw')" class="text-[11px] font-semibold text-sky-800 bg-sky-100 hover:bg-sky-200 px-2 py-1 rounded-lg cursor-pointer">+ PTW Kustom</button>
+            </div>
+            <div id="ptwPresetChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Aksi Generate AI & Tambah Manual -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+          <div class="flex items-center gap-2 text-xs text-slate-600">
+            <label for="inputStepCount" class="font-medium">Target Tahapan AI:</label>
+            <select id="inputStepCount" class="px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-medium outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="5">5 Tahapan (Ringkas)</option>
+              <option value="7" selected>6–7 Tahapan (Standar)</option>
+              <option value="8">8 Tahapan (Lengkap)</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="openStepModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition cursor-pointer">+ Tambah Langkah Manual</button>
+            <button id="btnGenerateAI" type="button" onclick="generateJSAWithAI()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 rounded-xl shadow-md transition cursor-pointer disabled:opacity-60">
+              <span id="aiSpinner" class="hidden w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin"></span>
+              <span id="btnGenerateLabel">✨ Generate JSA dengan AI</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RINGKASAN STATISTIK RISIKO -->
+    <section id="statsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden"></section>
+
+    <!-- PRATINJAU & EDITOR DOKUMEN JSA -->
+    <article id="jsaDocument" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8 print:border-0 print:shadow-none print:p-0 print:rounded-none">
+      <!-- Kop Resmi -->
+      <div class="border-2 border-slate-900 rounded-xl overflow-hidden print:rounded-none">
+        <div class="grid grid-cols-[80px_1fr_80px] sm:grid-cols-[150px_1fr_150px] items-center gap-3 p-4 border-b border-slate-700 bg-slate-900 text-white">
+          <div class="flex items-center justify-start">
+            <div id="docContractorLogoWrap" class="hidden bg-white rounded-lg p-1.5 max-w-[76px] sm:max-w-[140px] max-h-14 flex items-center justify-center">
+              <img id="docContractorLogoImg" alt="Logo Kontraktor" class="max-h-11 max-w-full object-contain">
+            </div>
+            <div id="docContractorFallback" class="w-11 h-11 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center font-black text-base">K3</div>
+          </div>
+          <div class="text-center px-1">
+            <h2 class="text-base sm:text-xl font-extrabold tracking-tight uppercase leading-tight">Job Safety Analysis (JSA)</h2>
+            <p class="text-[11px] sm:text-xs text-amber-300 font-medium mt-0.5">Analisis Keselamatan Pekerjaan &amp; Pengendalian Risiko</p>
+          </div>
+          <div class="flex items-center justify-end">
+            <div id="docClientLogoWrap" class="hidden bg-white rounded-lg p-1.5 max-w-[76px] sm:max-w-[140px] max-h-14 flex items-center justify-center">
+              <img id="docClientLogoImg" alt="Logo Klien" class="max-h-11 max-w-full object-contain">
+            </div>
+            <div id="docClientFallback" class="print:hidden text-[10px] text-slate-400 border border-dashed border-slate-600 rounded-lg px-2 py-1.5 text-center">Logo Klien</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2 text-xs bg-slate-800 text-slate-200 border-b-2 border-slate-900">
+          <div><span class="text-slate-400">No. Dokumen: </span><span id="docNoDisplay" class="font-bold text-white">-</span></div>
+          <div class="sm:text-center"><span class="text-slate-400">Revisi: </span><span id="docRevisionDisplay" class="font-bold text-amber-300">Rev. 00</span></div>
+          <div class="sm:text-right"><span class="text-slate-400">Tanggal: </span><span id="docDateDisplay" class="font-bold text-white">-</span></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 text-xs divide-y sm:divide-y-0 sm:divide-x divide-slate-300 bg-slate-50/70">
+          <div class="p-3"><span class="block text-[10px] font-bold uppercase text-slate-500">Nama Pekerjaan</span><span id="docJobTitleDisplay" class="font-bold text-slate-900 mt-0.5 block">-</span></div>
+          <div class="p-3"><span class="block text-[10px] font-bold uppercase text-slate-500">Perusahaan &amp; Departemen</span><span id="docCompanyDisplay" class="font-semibold text-slate-800 mt-0.5 block">-</span><span id="docDepartmentDisplay" class="text-[11px] text-slate-500 block"></span></div>
+          <div class="p-3"><span class="block text-[10px] font-bold uppercase text-slate-500">Lokasi / Area Kerja</span><span id="docLocationDisplay" class="font-semibold text-slate-800 mt-0.5 block">-</span></div>
+          <div class="p-3"><span class="block text-[10px] font-bold uppercase text-slate-500">Peralatan &amp; Kondisi Khusus</span><span id="docToolsDisplay" class="font-medium text-slate-700 mt-0.5 block">-</span></div>
+        </div>
+      </div>
+
+      <!-- Safety Brief -->
+      <div id="safetySummaryBox" class="hidden mt-4 p-3.5 bg-amber-50 border-l-4 border-amber-500 rounded-r-xl text-xs text-slate-800">
+        <span class="font-bold text-amber-900 uppercase tracking-wider text-[11px] block mb-1">Ringkasan Kritis Keselamatan (Safety Brief):</span>
+        <p id="docSafetySummary" class="leading-relaxed"></p>
+      </div>
+
+      <!-- Daftar APD & PTW -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+        <div class="border border-slate-300 rounded-xl p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 class="text-xs font-bold uppercase text-slate-800">🦺 Alat Pelindung Diri (APD) Wajib</h3>
+            <button type="button" onclick="promptAddTag('apd')" class="print:hidden text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2 py-1 rounded-lg cursor-pointer">+ Tambah APD</button>
+          </div>
+          <div id="apdContainer" class="flex flex-wrap gap-1.5 min-h-[26px]"></div>
+        </div>
+        <div class="border border-slate-300 rounded-xl p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 class="text-xs font-bold uppercase text-slate-800">📄 Izin Kerja Khusus (Permit to Work)</h3>
+            <button type="button" onclick="promptAddTag('ptw')" class="print:hidden text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2 py-1 rounded-lg cursor-pointer">+ Tambah PTW</button>
+          </div>
+          <div id="ptwContainer" class="flex flex-wrap gap-1.5 min-h-[26px]"></div>
+        </div>
+      </div>
+
+      <!-- Tabel Analisis Keselamatan Kerja -->
+      <div class="mt-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Tabel Analisis Keselamatan Kerja (Eliminasi → Substitusi → Rekayasa → Administrasi → APD)</h3>
+          <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <button type="button" onclick="openStepModal()" class="text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer">+ Tambah Baris</button>
+            <button type="button" onclick="openSaveTemplateModal()" class="text-xs font-semibold text-teal-900 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-lg border border-teal-300 cursor-pointer">🔖 Simpan sebagai Templat</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-300 rounded-xl print:rounded-none print:overflow-visible">
+          <table class="w-full text-left border-collapse min-w-[960px] print:min-w-0">
+            <thead>
+              <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                <th class="p-2.5 border-r border-slate-700 w-9 text-center">No</th>
+                <th class="p-2.5 border-r border-slate-700 w-[15%]">Tahapan Pekerjaan</th>
+                <th class="p-2.5 border-r border-slate-700 w-[17%]">Potensi Bahaya</th>
+                <th class="p-2.5 border-r border-slate-700 w-[12%]">Dampak / Risiko</th>
+                <th class="p-2.5 border-r border-slate-700 w-[10%] text-center">Risiko Awal<br><span class="text-[9px] font-normal text-slate-300">(L × S = R)</span></th>
+                <th class="p-2.5 border-r border-slate-700 w-[23%]">Tindakan Pengendalian</th>
+                <th class="p-2.5 border-r border-slate-700 w-[10%] text-center">Risiko Sisa<br><span class="text-[9px] font-normal text-slate-300">(L × S = R)</span></th>
+                <th class="p-2.5 border-r border-slate-700 w-[7%] text-center">PIC</th>
+                <th class="p-2.5 w-24 text-center print:hidden">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="jsaTableBody" class="divide-y divide-slate-200 text-xs align-top"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Legenda Risiko -->
+      <div class="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="font-bold text-slate-700 uppercase">Matriks Risiko (L: 1–5 × S: 1–5):</span>
+        <div class="flex flex-wrap gap-2 font-semibold">
+          <span class="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">1–4: Rendah</span>
+          <span class="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-200">5–9: Sedang</span>
+          <span class="px-2.5 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-200">10–16: Tinggi</span>
+          <span class="px-2.5 py-1 rounded-md bg-rose-100 text-rose-800 border border-rose-200">17–25: Ekstrem</span>
+        </div>
+      </div>
+
+      <!-- Blok Persetujuan & Daftar Hadir TBM -->
+      <div id="signatureGrid" class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t-2 border-slate-200 pt-5 avoid-break text-center"></div>
+      <div class="mt-4 border border-slate-300 rounded-xl p-4 text-xs avoid-break">
+        <p class="font-bold text-slate-800 mb-1">Daftar Hadir Sosialisasi / Toolbox Meeting (TBM) Pekerja:</p>
+        <p class="text-[11px] text-slate-600 mb-3">Saya menyatakan telah menerima pengarahan, memahami seluruh potensi bahaya &amp; pengendalian pada JSA ini, serta berkomitmen mematuhi standar K3.</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse border border-slate-300 text-[11px]">
+            <thead><tr class="bg-slate-100 text-slate-700"><th class="border border-slate-300 p-2 w-10 text-center">No</th><th class="border border-slate-300 p-2 w-[35%]">Nama Pekerja</th><th class="border border-slate-300 p-2 w-[30%]">Jabatan / Peran</th><th class="border border-slate-300 p-2">Tanda Tangan</th></tr></thead>
+            <tbody id="tbmTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8 print:hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>JSA Pro — Penyusun Job Safety Analysis (K3/HSE) dengan Ekspor PDF Vektor &amp; Excel (.xlsx).</p>
+      <p class="text-amber-700 font-medium">Tip: Gunakan <strong>Unduh Excel (.xlsx)</strong> atau <strong>Unduh PDF</strong> untuk dokumen siap cetak A4 Landscape.</p>
+    </div>
+  </footer>
+
+  <div id="modalsRoot" class="print:hidden"></div>
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md w-[calc(100%-2rem)] sm:w-full pointer-events-none print:hidden"></div>
+
+  <script>
+    /* === 1. KONSTANTA, UTILITAS & DATA TEMPLAT === */
+    const apiKey = ""; // Disediakan otomatis oleh runtime Canvas
+    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    const STORAGE_KEY = "jsa_pro_document_v3", CTPL_KEY = "jsa_pro_contractor_templates_v1";
+
+    const $ = id => document.getElementById(id);
+    const todayISO = () => new Date().toISOString().split("T")[0];
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[m]));
+    const toArr = v => (Array.isArray(v) ? v : [v]).map(x => String(x || "").trim()).filter(Boolean);
+    const clamp5 = v => Math.min(5, Math.max(1, parseInt(v, 10) || 1));
+    const safeFile = s => String(s || "Dokumen").replace(/[^a-zA-Z0-9\s_-]/g, "").trim().replace(/\s+/g, "_").slice(0, 48) || "Dokumen";
+    const pdfTxt = s => String(s ?? "-").replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/×/g, "x").replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/→/g, "->").replace(/•/g, "-").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "").trim() || "-";
+    const fmtDate = d => { if (!d) return "-"; const p = d.split("-"), m = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"]; return p.length === 3 ? `${+p[2]} ${m[+p[1] - 1] || p[1]} ${p[0]}` : d; };
+    const fitLogo = (meta, mw, mh) => { const w = meta?.width > 0 ? meta.width : mw, h = meta?.height > 0 ? meta.height : mh, r = Math.min(mw / w, mh / h); return { w: Math.max(1, w * r), h: Math.max(1, h * r) }; };
+
+    const L_OPTS = ["1 - Sangat Jarang","2 - Jarang","3 - Mungkin","4 - Sering","5 - Hampir Pasti"];
+    const S_OPTS = ["1 - Tidak Signifikan (P3K)","2 - Ringan (Medis)","3 - Sedang (LTI)","4 - Berat (Cacat)","5 - Katastrofik (Fatal)"];
+    const PRESETS = {
+      apd: ["Helm Safety (SNI/ANSI)","Sepatu Safety (Steel Toe)","Kacamata Safety","Rompi Reflektif","Sarung Tangan Kerja","Full Body Harness Double Lanyard","Masker Respirator (N95/Half-Face)","Earplug / Earmuff","Kedok Las & Apron Kulit","Sarung Tangan Isolasi Listrik","Face Shield","Gas Detector 4-in-1"],
+      ptw: ["Izin Kerja Umum (General PTW)","Izin Kerja Ketinggian (Working at Height)","Izin Kerja Panas (Hot Work Permit)","Izin Kerja Ruang Terbatas (Confined Space)","Izin Kerja Kelistrikan & LOTO","Izin Kerja Pengangkatan (Lifting Plan)","Izin Kerja Penggalian (Excavation)","Gas Test Clearance"]
+    };
+    const RISK_LVL = [
+      [17, "EKSTREM", "bg-rose-100 text-rose-800 border-rose-300",    [254,226,226], [153,27,27], "FFFEE2E2", "FF991B1B"],
+      [10, "TINGGI",  "bg-orange-100 text-orange-800 border-orange-300",[255,237,213],[154,52,18], "FFFFEDD5", "FF9A3412"],
+      [5,  "SEDANG",  "bg-amber-100 text-amber-800 border-amber-300",  [254,249,195], [133,77,14], "FFFEF9C3", "FF854D0E"],
+      [0,  "RENDAH",  "bg-emerald-100 text-emerald-800 border-emerald-300",[220,252,231],[22,101,52],"FFDCFCE7","FF166534"]
+    ];
+    const riskInfo = (l, s) => { const score = clamp5(l) * clamp5(s), [, label, cls, pdfBg, pdfTxtCol, xlBg, xlTxt] = RISK_LVL.find(([min]) => score >= min); return { score, label, cls, pdfBg, pdfTxt: pdfTxtCol, xlBg, xlTxt }; };
+
+    const META_FORM = [
+      ["inputJobTitle","jobTitle","Nama Pekerjaan / Aktivitas","text","md:col-span-2 lg:col-span-6","Contoh: Penggantian Motor Pompa Air di Area Boiler",1],
+      ["inputDocNo","docNo","Nomor Dokumen JSA","text","lg:col-span-3","JSA/HSE/2026/001"],
+      ["inputRevision","revision","Revisi","text","lg:col-span-1","00"],
+      ["inputDate","date","Tanggal","date","lg:col-span-2",""],
+      ["inputCompany","company","Perusahaan / Kontraktor","text","lg:col-span-3","PT Nusantara Teknik Mandiri"],
+      ["inputDepartment","department","Departemen / Divisi","text","lg:col-span-3","Pemeliharaan & Teknik / HSE"],
+      ["inputLocation","location","Lokasi / Area Kerja","text","lg:col-span-3","Area Produksi Line 2"],
+      ["inputEnvironment","environment","Catatan Khusus / Regulasi","text","lg:col-span-3","Dekat area mudah terbakar, bising"],
+      ["inputTools","tools","Peralatan, Mesin & Material Utama","text","md:col-span-2 lg:col-span-12","Mesin las SMAW, gerinda 4 inci, kunci pas, chain block, scaffolding bersertifikat"]
+    ];
+    const APPROVERS = [
+      ["inputPreparedBy","preparedBy","sigPreparedBy","Disusun Oleh (Pengawas Lapangan)","Nama & Jabatan Penyusun"],
+      ["inputReviewedBy","reviewedBy","sigReviewedBy","Diperiksa Oleh (HSE Officer / Ahli K3)","Nama & Jabatan HSE"],
+      ["inputApprovedBy","approvedBy","sigApprovedBy","Disetujui Oleh (Manajer Operasional / KTT)","Nama & Jabatan Manajer"]
+    ];
+    const ALL_META = [...META_FORM, ...APPROVERS].map(([id, k]) => [id, k]);
+
+    const mkStep = (tahapan, potensiBahaya, dampakRisiko, likelihoodAwal, severityAwal, tindakanPengendalian, likelihoodAkhir, severityAkhir, pic) =>
+      ({ tahapan, potensiBahaya, dampakRisiko, likelihoodAwal, severityAwal, tindakanPengendalian, likelihoodAkhir, severityAkhir, pic });
+    const mkTpl = (docNo, jobTitle, company, department, location, tools, environment, [preparedBy, reviewedBy, approvedBy], safetySummary, apdWajib, izinKerjaTerkait, langkahKerja) =>
+      ({ docNo, revision: "00", jobTitle, company, department, location, tools, environment, preparedBy, reviewedBy, approvedBy, safetySummary, apdWajib, izinKerjaTerkait, langkahKerja });
+
+    const BUILTIN_BTNS = [
+      ["height","🏗️ Bekerja di Ketinggian (Scaffolding)","bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200"],
+      ["welding","🔥 Pekerjaan Panas / Pengelasan","bg-orange-50 hover:bg-orange-100 text-orange-900 border-orange-200"],
+      ["confined","🕳️ Ruang Terbatas (Confined Space)","bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-200"],
+      ["electrical","⚡ Panel Listrik & LOTO","bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200"]
+    ];
+    const TPL = {
+      height: mkTpl("JSA/HSE/2026/WAH-01","Pemasangan & Perawatan Pipa di Ketinggian 6 Meter Menggunakan Scaffolding","PT Karya Konstruksi Mandiri","Divisi Mekanikal & Pemipaan","Area Pipe Rack Gedung Utilitas","Scaffolding bersertifikat, kunci pas, chain block, tool lanyard, barikade","Area terbuka, angin kencang, lalu lintas forklift di bawah area kerja",["Budi Santoso (Supervisor)","Rina Wulandari (HSE Officer)","Hendra Wijaya (Manajer Operasional)"],"Pekerjaan ketinggian >1,8m berisiko jatuh & kejatuhan benda. Wajib Green Tag scaffolding aktif, Full Body Harness 100% tie-off, dan barikade zona larangan di bawahnya.",["Helm Safety (SNI/ANSI)","Full Body Harness Double Lanyard","Sepatu Safety (Steel Toe)","Sarung Tangan Kerja","Kacamata Safety","Rompi Reflektif"],["Izin Kerja Umum (General PTW)","Izin Kerja Ketinggian (Working at Height)"],[
+        mkStep("Persiapan Area Kerja & Pemasangan Barikade",["Tertabrak forklift di sekitar pipe rack","Pekerja lain melintas di bawah zona jatuh benda"],"Cedera benturan hingga fatalitas",3,4,["[Administrasi] Terbitkan PTW Ketinggian & lakukan Toolbox Meeting","[Rekayasa] Pasang barikade & rambu bahaya minimal radius 3 meter","[APD] Gunakan helm bertali dagu & rompi reflektif"],1,3,"Supervisor & HSE"),
+        mkStep("Inspeksi Scaffolding & Cek Kesehatan Pekerja",["Scaffolding tidak stabil / belum diinspeksi","Pekerja vertigo atau tensi tidak normal"],"Jatuh dari ketinggian, cedera berat/fatal",4,5,["[Administrasi] Pastikan Green Tag aktif dari Scaffolder bersertifikat","[Administrasi] Cek tensi (fit to work) sebelum naik","[Rekayasa] Periksa handrail, midrail, toe-board & pengunci roda"],1,3,"HSE Officer"),
+        mkStep("Akses Naik Scaffolding & Pemindahan Alat",["Terpeleset tangga saat membawa peralatan","Alat jatuh menimpa pekerja di bawah"],"Jatuh dari tangga, cedera kepala pekerja bawah",4,4,["[Administrasi] Terapkan 3-point contact saat naik/turun","[Rekayasa] Gunakan tali pengerek/tas alat","[APD] Pakai Full Body Harness & ikat alat dengan tool lanyard"],1,2,"Pekerja"),
+        mkStep("Pemasangan & Pengencangan Baut Pipa",["Kehilangan keseimbangan di platform","Jari terjepit flensa pipa","Hembusan angin kencang"],"Terjatuh, jari patah/robek",4,5,["[APD] Wajib 100% tie-off pada titik angkur kuat di atas bahu","[Administrasi] Hentikan kerja jika hujan deras / angin > 20 knot","[APD] Pakai sarung tangan mekanik & hindari pinch point"],1,3,"Supervisor & Pekerja"),
+        mkStep("Housekeeping & Penutupan Izin Kerja",["Baut/potongan pipa tertinggal di atas platform","Area kerja kotor bikin tersandung"],"Kejatuhan benda, cedera terpeleset",3,3,["[Administrasi] Turunkan seluruh alat & sisa material memakai wadah tertutup","[Administrasi] Lepas barikade setelah aman & tutup PTW bersama HSE"],1,1,"Supervisor")
+      ]),
+      welding: mkTpl("JSA/HSE/2026/HW-02","Pekerjaan Panas: Pengelasan & Pemotongan Sambungan Pipa Baja","PT Prima Fabrikasi Teknik","Workshop Fabrikasi & Maintenance","Workshop & Jalur Pipa Bahan Bakar","Mesin las inverter SMAW, gerinda 4 inci, cutting torch, fire blanket, APAR CO2/DCP","Percikan api, asap las, radiasi UV, kabel listrik di lantai",["Agus Pratama (Welding Foreman)","Dedi Kurniawan (HSE Officer)","Surya Saputra (Plant Manager)"],"Hot Work berisiko tinggi kebakaran/ledakan & kerusakan mata. Radius 11m wajib bebas bahan mudah terbakar, LEL 0%, tersedia APAR, dan wajib Fire Watch 30–60 menit pasca kerja.",["Kedok Las & Apron Kulit","Sarung Tangan Kerja","Masker Respirator (N95/Half-Face)","Sepatu Safety (Steel Toe)","Face Shield","Earplug / Earmuff"],["Izin Kerja Panas (Hot Work Permit)","Gas Test Clearance"],[
+        mkStep("Persiapan Area, Gas Test & Pembersihan Bahan Mudah Terbakar",["Uap gas mudah terbakar atau ceceran oli/kertas","Tidak ada pemadam saat percikan menyala"],"Kebakaran besar atau ledakan",4,5,["[Eliminasi] Singkirkan bahan mudah terbakar radius 11 meter","[Rekayasa] Pasang fire blanket & lakukan Gas Test (LEL wajib 0%)","[Administrasi] Sediakan min. 2 APAR siap pakai & tunjuk Fire Watcher"],1,3,"HSE & Fire Watcher"),
+        mkStep("Inspeksi Mesin Las, Kabel & Mesin Gerinda",["Kabel terkelupas / grounding buruk","Batu gerinda retak atau tanpa pelindung"],"Sengatan listrik, pecahan gerinda mengenai wajah",4,4,["[Rekayasa] Pastikan ELCB 30mA & grounding terpasang di benda kerja","[Rekayasa] Cek RPM batu gerinda & pastikan wheel guard terpasang","[Administrasi] Rapikan jalur kabel agar tidak tergenang/terinjak"],1,2,"Welder & Elektrikal"),
+        mkStep("Pengelasan, Pemotongan & Pembersihan Terak",["Paparan sinar UV/IR las","Terhirup asap las (welding fume)","Percikan logam cair panas"],"Kerusakan mata, gangguan napas, luka bakar",4,4,["[Rekayasa] Pasang tirai las & nyalakan exhaust fan","[APD] Pakai kedok las, apron kulit, sarung tangan las & respirator","[APD] Wajib kacamata safety & face shield saat chipping/gerinda"],1,2,"Welder"),
+        mkStep("Pendinginan Material & Fire Watch Pasca Kerja",["Bara tersembunyi menyala kembali","Orang menyentuh pipa panas"],"Kebakaran susulan, luka bakar kontak",3,4,["[Administrasi] Fire Watcher memantau area 30–60 menit pasca las","[Administrasi] Pasang tanda 'AWAS PANAS', matikan mesin & tutup PTW"],1,2,"Fire Watcher & HSE")
+      ]),
+      confined: mkTpl("JSA/HSE/2026/CS-03","Pembersihan Lumpur & Inspeksi Internal Tangki (Ruang Terbatas)","PT Bersih Energi Nusantara","Operasi Tank Farm & Utilitas","Area Tangki Penyimpanan T-104","Gas Detector 4-in-1, Exhaust Blower, Tripod & Winch, Lampu 24V Explosion-Proof, Radio HT","Manhole sempit, sirkulasi minim, licin, potensi H2S/CO & defisiensi O2",["Wahyu Hidayat (Supervisor)","Nadia Putri (Ahli K3 Ruang Terbatas)","Bambang Eko (Operations Manager)"],"Ruang terbatas berisiko fatal akibat defisiensi O2 (<19,5%) atau gas beracun. Wajib LOTO & blind flange, ventilasi mekanis kontinu, gas test berkala, Entry Watch, dan Tim Rescue siaga.",["Helm Safety (SNI/ANSI)","Full Body Harness Double Lanyard","Gas Detector 4-in-1","Masker Respirator (N95/Half-Face)","Sepatu Safety (Steel Toe)","Sarung Tangan Kerja"],["Izin Kerja Ruang Terbatas (Confined Space)","Izin Kerja Kelistrikan & LOTO","Gas Test Clearance"],[
+        mkStep("Isolasi Energi, Pengosongan & Blind Flange",["Aliran fluida/uap masuk mendadak","Agitator/pompa menyala tidak sengaja"],"Tenggelam, tersiram kimia, tergilas (Fatal)",4,5,["[Rekayasa] Kosongkan tangki, flushing, & pasang blind flange semua jalur","[Rekayasa] Terapkan LOTO pada breaker pompa/agitator & uji nol energi"],1,3,"Operator & Supervisor"),
+        mkStep("Ventilasi Paksa & Pengujian Gas Atmosfer",["O2 <19.5%, gas beracun H2S/CO, atau LEL >0%"],"Pingsan, keracunan, asfiksia fatal",4,5,["[Rekayasa] Jalankan exhaust blower kontinu min. 30 menit sebelum masuk","[Administrasi] Gas Tester uji lapisan atas/tengah/bawah (O2 19.5-23.5%, LEL 0%, H2S/CO 0 ppm)"],1,3,"Gas Tester / HSE"),
+        mkStep("Masuk Tangki & Pembersihan Lumpur",["Terpeleset lantai berlumpur","Kesetrum lampu kerja","Heat stress & hilang komunikasi"],"Cedera benturan, sengatan listrik, pingsan",4,4,["[Rekayasa] Pakai lampu <=24V explosion-proof & tripod rescue di manhole","[Administrasi] Entry Watch catat log & kontak HT tiap 10 menit","[Administrasi] Rotasi kerja maksimal 30 menit & sediakan air minum"],1,2,"Entry Watch & Pekerja"),
+        mkStep("Evakuasi Alat, Headcount & Penutupan Manhole",["Pekerja/alat tertinggal di dalam tangki"],"Pekerja terperangkap, kerusakan proses",2,5,["[Administrasi] Lakukan headcount sesuai log Entry Watch & cek inventaris alat","[Administrasi] Tutup PTW Confined Space sebelum lepas LOTO & blind flange"],1,2,"Supervisor & HSE")
+      ]),
+      electrical: mkTpl("JSA/HSE/2026/EL-04","Perawatan & Perbaikan Panel Distribusi Listrik (LVMDP) dengan LOTO","PT Voltase Nusantara Elektrik","Divisi Kelistrikan & Instrumentasi","Ruang Panel Utama (Substation)","Multimeter CAT III/IV, Voltage Detector, Perkakas Isolasi 1000V, Kit LOTO, Vacuum Elektrik","Tegangan 380V/220V, risiko arc flash, ruang tertutup ber-AC",["Rizky Ramadhan (Teknisi K3 Listrik)","Fajar Nugroho (HSE Specialist)","Irwan Setiawan (Engineering Manager)"],"Pekerjaan listrik berisiko sengatan fatal & arc flash. Wajib kondisi mati total (De-energized), LOTO 6 langkah, uji nol tegangan (Test-Before-Touch), dan teknisi berlisensi K3 Listrik.",["Helm Safety (SNI/ANSI)","Sarung Tangan Isolasi Listrik","Sepatu Safety (Steel Toe)","Face Shield","Kacamata Safety"],["Izin Kerja Kelistrikan & LOTO","Izin Kerja Umum (General PTW)"],[
+        mkStep("Verifikasi Kompetensi, PTW & Pemadaman Daya",["Salah memutus sirkuit/panel","Personel tidak kompeten"],"Sengatan listrik fatal, gangguan pabrik",3,5,["[Administrasi] Pastikan teknisi berlisensi K3 Listrik & cek single-line diagram","[Administrasi] Koordinasi pemadaman dengan ruang kontrol & terbitkan PTW Listrik"],1,3,"Teknisi & Operator"),
+        mkStep("Penerapan LOTO & Test-Before-Touch",["Breaker dinyalakan orang lain secara tidak sengaja","Tegangan sisa pada busbar/kapasitor"],"Electrocution dan busur api (arc flash)",4,5,["[Rekayasa] Pasang gembok pribadi & danger tag pada breaker utama","[Administrasi] Uji Live-Dead-Live (wajib 0V pada panel target)","[Rekayasa] Pasang grounding sementara buang muatan kapasitor"],1,3,"Teknisi Listrik"),
+        mkStep("Pembersihan Panel & Pengencangan Terminal",["Kontak bagian bertegangan panel sebelah","Kunci logam jatuh picu hubung singkat"],"Luka bakar arc flash, kerusakan panel",3,4,["[Rekayasa] Pasang karpet isolasi & gunakan perkakas berisolasi 1000V","[APD] Lepas perhiasan logam, pakai sarung tangan isolasi & helm Class E","[Administrasi] Gunakan vacuum non-konduktif (dilarang kompresor angin)"],1,2,"Teknisi Listrik"),
+        mkStep("Pelepasan LOTO & Penormalan Daya",["Alat tertinggal di dalam panel","Pintu panel belum tertutup saat manuver"],"Ledakan hubung singkat / arc flash",3,5,["[Administrasi] Cek kelengkapan alat, lepas grounding sementara & tutup pintu panel","[Administrasi] Berdiri menyamping saat menyalakan breaker pasca LOTO"],1,2,"Teknisi & Supervisor")
+      ])
+    };
+    const SAMPLE_NDT = mkTpl("JSA/HSE/2026/NDT-UPVT-01","Pengujian NDT UPVT di Bangunan Gedung","PT Nusantara Inspeksi Struktur","Divisi Pengujian NDT & K3","Struktur Kolom, Balok & Pelat Beton Bangunan Gedung","Alat UPVT (Ultrasonic Pulse Velocity Tester), transduser pemancar & penerima, kabel koaksial, couplant gel/grease, batang kalibrasi, amplas/gerinda halus, tangga/scaffolding bersertifikat, meteran, barikade","Area bangunan gedung aktif/renovasi, titik uji pada ketinggian (>1,8 m), potensi debu beton & lalu lintas pekerja/penghuni gedung",["Koordinator Teknisi NDT","HSE Officer / Ahli K3","Manajer Proyek / Penanggung Jawab Gedung"],"Pengujian Non-Destructive Test (NDT) metode Ultrasonic Pulse Velocity Test (UPVT) pada struktur beton gedung memiliki risiko jatuh dari ketinggian saat menjangkau kolom/balok atas, tersandung kabel instrumen, iritasi debu beton/couplant, dan tertabrak aktivitas area sekitar. Wajib Izin Kerja, barikade zona uji, akses kerja stabil bersertifikat, dan penggunaan APD lengkap.",["Helm Safety (SNI/ANSI)","Sepatu Safety (Steel Toe)","Kacamata Safety","Sarung Tangan Kerja","Masker Respirator (N95/Half-Face)","Rompi Reflektif","Full Body Harness Double Lanyard"],["Izin Kerja Umum (General PTW)","Izin Kerja Ketinggian (Working at Height)"],[
+      mkStep("Persiapan Area Kerja, Izin Kerja & Pemasangan Barikade",["Penghuni gedung atau pekerja lain melintas di zona pengujian","Kurangnya koordinasi terkait bahaya area bangunan gedung"],"Cedera benturan, gangguan aktivitas gedung, atau alat uji rusak tertabrak",3,3,["[Administrasi] Terbitkan Izin Kerja (PTW), lakukan Toolbox Meeting (TBM), dan koordinasi dengan pengelola gedung","[Rekayasa] Pasang garis barikade & rambu 'HATI-HATI PENGUJIAN STRUKTUR NDT' di sekitar titik uji","[APD] Gunakan helm safety, rompi reflektif, dan sepatu safety selama berada di area kerja"],1,2,"Supervisor & HSE"),
+      mkStep("Inspeksi & Kalibrasi Alat UPVT (Transduser, Kabel & Baterai)",["Kabel koaksial terkelupas atau konektor longgar","Baterai instrumen bocor/panas atau kalibrasi tidak akurat"],"Luka ringan/iritasi, kesalahan pembacaan data uji struktur",2,2,["[Administrasi] Periksa kelayakan unit UPVT, kabel, dan lakukan kalibrasi menggunakan calibration rod sebelum pengujian","[Rekayasa] Gunakan baterai sesuai spesifikasi pabrikan dan simpan unit dalam koper pelindung saat mobilisasi","[APD] Gunakan sarung tangan kerja saat merakit kabel dan transduser"],1,1,"Teknisi NDT"),
+      mkStep("Pemasangan & Akses Tangga / Scaffolding untuk Titik Uji Tinggi",["Jatuh dari ketinggian (>1,8 meter) saat mengakses kolom atau balok atas","Tangga tergelincir atau scaffolding tidak stabil/belum diinspeksi","Alat UPVT atau perkakas jatuh menimpa orang di bawah"],"Patah tulang, cedera kepala parah, hingga fatalitas",4,5,["[Rekayasa] Gunakan scaffolding ber-Green Tag lengkap dengan guardrail/pengunci roda atau tangga bersertifikat bersepatu anti-slip","[Administrasi] Terapkan prinsip 3 titik tumpu (3-point contact) saat naik/turun dan larang berdiri di anak tangga teratas","[APD] Wajib gunakan Full Body Harness 100% tie-off untuk kerja >1,8 m serta ikat alat dengan tali pengaman (tool lanyard)"],1,3,"Teknisi NDT & HSE"),
+      mkStep("Persiapan Permukaan Beton (Pembersihan, Pengamplasan & Couplant)",["Paparan debu beton halus saat pembersihan/pengamplasan permukaan","Percikan serpihan beton mengenai mata","Iritasi kulit akibat kontak langsung dengan couplant gel/grease"],"Iritasi saluran pernapasan, cedera mata, dermatitis kontak ringan",3,3,["[Substitusi] Gunakan couplant gel berbasis air (water-based) yang tidak beracun dan ramah kulit","[Administrasi] Bersihkan permukaan secara hati-hati dan sediakan lembar data keselamatan (SDS) couplant di lokasi","[APD] Wajib memakai masker respirator (N95), kacamata safety (safety goggles), dan sarung tangan kerja"],1,1,"Teknisi NDT"),
+      mkStep("Pelaksanaan Pengukuran UPVT pada Kolom, Balok & Pelat Beton",["Tersandung bentangan kabel transduser di lantai/platform","Kelelahan otot/ergonomi akibat posisi menahan transduser terlalu lama","Komunikasi tidak jelas antara pemegang transduser pemancar dan penerima"],"Terjatuh, terkilir/nyeri otot (MSD), dan insiden benturan",3,3,["[Rekayasa] Tata jalur kabel transduser rapi di tepi/tidak melintang jalur akses pejalan kaki","[Administrasi] Lakukan rotasi tugas antar teknisi tiap 30–45 menit dan jaga komunikasi visual/lisan yang jelas","[APD] Pertahankan penggunaan helm bertali dagu, sepatu safety anti-slip, dan harness bila di ketinggian"],1,2,"Tim Teknisi NDT"),
+      mkStep("Pembersihan Area (Housekeeping) & Penutupan Izin Kerja",["Sisa couplant gel tercecer di lantai menyebabkan permukaan licin","Peralatan uji atau barikade tertinggal menghalangi akses gedung"],"Terpeleset/terjatuh bagi pekerja atau penghuni gedung",3,2,["[Administrasi] Bersihkan sisa couplant dari permukaan beton dan lantai hingga tidak licin serta buang lap bekas ke tempat sampah sesuai kategori","[Administrasi] Inventarisasi seluruh alat UPVT & aksesori, lepas barikade setelah aman, lalu tutup Izin Kerja bersama HSE/pengelola gedung"],1,1,"Supervisor & Teknisi")
+    ]);
+
+    /* === 2. STATE, STORAGE & HELPER UI === */
+    let cTemplates = [], pendingConfirm = null, suggestedTools = [], xlImport = { fileName: "", workbook: null, rawText: "", parsed: null };
+    let jsa = { docNo: "JSA/HSE/2026/001", revision: "00", jobTitle: "", company: "PT Nusantara Industri Sejahtera", department: "Pemeliharaan & Utilitas", location: "Area Produksi & Utilitas", date: todayISO(), tools: "", environment: "", preparedBy: "", reviewedBy: "", approvedBy: "", contractorLogo: "", contractorLogoMeta: null, clientLogo: "", clientLogoMeta: null, safetySummary: "", apdWajib: [], izinKerjaTerkait: [], langkahKerja: [] };
+
+    const saveState = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(jsa)); } catch {} };
+    const loadState = () => { try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); if (p && Array.isArray(p.langkahKerja)) { jsa = { ...jsa, ...p, apdWajib: toArr(p.apdWajib), izinKerjaTerkait: toArr(p.izinKerjaTerkait) }; return true; } } catch {} return false; };
+    const saveCTpl = () => { try { localStorage.setItem(CTPL_KEY, JSON.stringify(cTemplates)); } catch { toast("Penyimpanan browser terbatas; templat aktif selama halaman dibuka.", "warning"); } };
+    const loadCTpl = () => { try { const p = JSON.parse(localStorage.getItem(CTPL_KEY) || "[]"); cTemplates = Array.isArray(p) ? p.filter(t => t?.id && t?.name && t?.data) : []; } catch { cTemplates = []; } };
+
+    const openModal = id => $(id)?.classList.remove("hidden");
+    const closeModal = id => { $(id)?.classList.add("hidden"); if (id === "confirmModal") pendingConfirm = null; };
+    const confirmBox = (title, msg, cb) => { $("confirmTitle").textContent = title; $("confirmMessage").textContent = msg; pendingConfirm = cb; openModal("confirmModal"); };
+    const downloadBlob = (blob, fn) => { const u = URL.createObjectURL(blob), a = Object.assign(document.createElement("a"), { href: u, download: fn, style: "display:none" }); document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 1500); };
+
+    async function withBusy(btnId, spinId, lblId, busy, idle, fn) {
+      const b = $(btnId), sp = $(spinId), lb = $(lblId);
+      if (b) b.disabled = true;
+      sp?.classList.remove("hidden");
+      if (lb) lb.textContent = busy;
+      try { return await fn(); } finally {
+        if (b) b.disabled = false;
+        sp?.classList.add("hidden");
+        if (lb) lb.textContent = idle;
+      }
+    }
+
+    function toast(msg, type = "info", ms = 4200) {
+      const c = $("toastContainer"); if (!c) return;
+      const pal = { success:"bg-emerald-900 text-white border-emerald-700", error:"bg-rose-900 text-white border-rose-700", warning:"bg-amber-500 text-slate-950 border-amber-600", info:"bg-slate-900 text-white border-slate-700" };
+      const ico = { success:"✅", error:"❌", warning:"⚠️", info:"ℹ️" };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto flex items-start gap-2 px-4 py-3 rounded-xl shadow-xl border text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${pal[type] || pal.info}`;
+      el.innerHTML = `<span class="shrink-0">${ico[type] || "ℹ️"}</span><span class="leading-relaxed">${esc(msg)}</span>`;
+      c.appendChild(el); requestAnimationFrame(() => el.classList.remove("translate-y-2", "opacity-0"));
+      setTimeout(() => { el.classList.add("opacity-0", "translate-y-2"); setTimeout(() => el.remove(), 300); }, ms);
+    }
+
+    function calcStats(steps = jsa.langkahKerja || []) {
+      let hazards = 0, highInit = 0, safeRes = 0;
+      steps.forEach(s => {
+        hazards += toArr(s.potensiBahaya).length;
+        if (clamp5(s.likelihoodAwal) * clamp5(s.severityAwal) >= 10) highInit++;
+        if (clamp5(s.likelihoodAkhir) * clamp5(s.severityAkhir) <= 9) safeRes++;
+      });
+      return { totalSteps: steps.length, totalHazards: hazards, highInitial: highInit, safePct: steps.length ? Math.round((safeRes / steps.length) * 100) : 0 };
+    }
+
+    /* === 3. INISIALISASI UI STATIS & MODAL === */
+    function buildStaticUI() {
+      const darkBtn = "px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition cursor-pointer";
+      const expBtn = (id, sp, lb, fn, tip, cls, spCls, txt) => `<button id="${id}" type="button" onclick="${fn}" title="${tip}" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg shadow transition cursor-pointer disabled:opacity-60 ${cls}"><span id="${sp}" class="hidden w-3.5 h-3.5 border-2 rounded-full animate-spin ${spCls}"></span><span id="${lb}">${txt}</span></button>`;
+      $("navActions").innerHTML = [
+        `<button type="button" onclick="openModal('matrixModal')" class="${darkBtn}">📊 <span class="hidden sm:inline">Matriks 5×5</span></button>`,
+        `<button type="button" onclick="exportToCSV()" class="${darkBtn}">📥 CSV</button>`,
+        `<button type="button" onclick="copyJSAText()" class="${darkBtn}">📋 <span class="hidden lg:inline">Salin Teks</span></button>`,
+        `<button type="button" onclick="handlePrint()" class="px-3 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow transition cursor-pointer">🖨️ Cetak</button>`,
+        expBtn("btnDownloadExcel","excelSpinner","btnExcelLabel","downloadExcel(true)","Unduh Excel (.xlsx) lengkap dengan Nilai Risiko & Matriks 5×5","text-white bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600","border-white/40 border-t-white","📊 Unduh Excel (.xlsx)"),
+        expBtn("btnDownloadPDF","pdfSpinner","btnPdfLabel","downloadPDF(true)","Unduh PDF lengkap dengan Nilai Risiko & Penjelasan Matriks","px-3.5 text-white bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500","border-white/40 border-t-white","📄 Unduh PDF"),
+        `<span class="hidden md:inline-block w-px h-6 bg-slate-700 mx-0.5" aria-hidden="true"></span>`,
+        expBtn("btnDownloadExcelNoRisk","excelNoRiskSpinner","btnExcelNoRiskLabel","downloadExcel(false)","Unduh Excel (.xlsx) Tanpa Nilai Risiko & Tanpa Matriks 5×5","text-emerald-200 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/50","border-emerald-300/40 border-t-emerald-200","📊 Excel Tanpa Nilai"),
+        expBtn("btnDownloadPDFNoRisk","pdfNoRiskSpinner","btnPdfNoRiskLabel","downloadPDF(false)","Unduh PDF Tanpa Nilai Risiko & Tanpa Penjelasan Matriks 5×5","text-rose-200 bg-rose-950/90 hover:bg-rose-900 border border-rose-500/50","border-rose-300/40 border-t-rose-200","📄 PDF Tanpa Nilai")
+      ].join("");
+
+      $("builtinTemplatesBar").innerHTML = BUILTIN_BTNS.map(([k, lbl, cls]) => `<button type="button" onclick="loadTemplate('${k}')" class="px-3 py-2 text-xs font-medium border rounded-xl transition cursor-pointer ${cls}">${lbl}</button>`).join("");
+      $("metaInputsGrid").innerHTML = META_FORM.map(([id,,lbl,type,span,ph,req]) => {
+        const inp = `<input id="${id}" type="${type}" oninput="syncMetadata()" ${ph ? `placeholder="${ph}"` : ''} class="${id === "inputTools" ? "flex-1 min-w-0" : "w-full"} px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white outline-none">`;
+        const field = id === "inputTools"
+          ? `<div class="flex flex-col sm:flex-row items-stretch gap-2">${inp}<button id="btnSuggestTools" type="button" onclick="suggestToolsWithAI()" title="AI Generate saran Peralatan, Mesin & Material Utama berdasarkan Nama Pekerjaan" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 rounded-xl shadow-sm border border-amber-500/30 transition cursor-pointer shrink-0 disabled:opacity-60"><span id="toolsAiSpinner" class="hidden w-3.5 h-3.5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin"></span><span id="toolsAiLabel">✨ Saran</span></button></div><div id="toolsSuggestBox" class="hidden mt-2 p-2.5 bg-amber-50/70 border border-amber-200 rounded-xl"><div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-[11px] font-bold text-amber-900">✨ Saran AI (klik untuk pilih/hapus):</span><button type="button" onclick="clearToolSuggestions()" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Tutup ✕</button></div><div id="toolsSuggestChips" class="flex flex-wrap gap-1.5"></div></div>`
+          : inp;
+        return `<div class="${span}"><label for="${id}" class="block text-xs font-semibold text-slate-700 mb-1">${lbl}${req ? ' <span class="text-rose-500">*</span>' : ''}</label>${field}</div>`;
+      }).join("");
+      $("approverInputsGrid").innerHTML = APPROVERS.map(([id,,,lbl,ph]) => `<div><label for="${id}" class="block text-xs font-semibold text-slate-600 mb-1">${lbl}</label><input id="${id}" type="text" oninput="syncMetadata()" placeholder="${ph}" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white outline-none"></div>`).join("");
+      $("signatureGrid").innerHTML = APPROVERS.map(([,,sig,lbl]) => `<div class="border border-slate-300 rounded-xl p-4 flex flex-col justify-between min-h-[125px]"><p class="text-[11px] font-bold uppercase text-slate-500">${lbl}</p><div class="my-5 border-b border-dashed border-slate-300 w-3/4 mx-auto"></div><div><p id="${sig}" class="text-xs font-bold text-slate-900">-</p><p class="text-[10px] text-slate-500">Tanda Tangan, Nama &amp; Tanggal</p></div></div>`).join("");
+      $("logoUploadsGrid").innerHTML = [["contractor","Contractor","Logo Kontraktor (Posisi Kiri)","Kiri","hover:bg-amber-50"],["client","Client","Logo Klien (Posisi Kanan)","Kanan","hover:bg-sky-50"]].map(([side,cap,title,ph,hv]) => `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3"><div class="flex items-center gap-3 min-w-0"><div class="w-16 h-12 bg-white border border-slate-200 rounded-lg flex items-center justify-center overflow-hidden p-1 shrink-0"><img id="preview${cap}Logo" alt="${title}" class="hidden max-h-full max-w-full object-contain"><span id="preview${cap}Placeholder" class="text-[10px] font-bold text-slate-400">${ph}</span></div><div class="min-w-0"><p class="text-xs font-bold text-slate-700 truncate">${title}</p><p class="text-[11px] text-slate-500">PNG / JPG / WEBP / SVG</p></div></div><div class="flex items-center gap-1.5 shrink-0"><input id="input${cap}Logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="handleLogoUpload(event,'${side}')" class="hidden"><button type="button" onclick="$('input${cap}Logo').click()" class="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white ${hv} border border-slate-300 rounded-lg cursor-pointer">Unggah</button><button id="btnRemove${cap}Logo" type="button" onclick="removeLogo('${side}')" class="hidden px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer">Hapus</button></div></div>`).join("");
+      $("statsGrid").innerHTML = [["statSteps","Total Tahapan Kerja","0","text-slate-900","bg-slate-100","📋"],["statHazards","Total Potensi Bahaya","0","text-slate-900","bg-amber-100","⚠️"],["statHighInitial","Risiko Tinggi/Ekstrem (Awal)","0","text-rose-600","bg-rose-100","🔴"],["statSafeResidual","Risiko Sisa Aman (≤ 9)","0%","text-emerald-600","bg-emerald-100","🛡️"]].map(([id,lbl,def,nc,bc,ico]) => `<div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between"><div><p class="text-xs font-medium text-slate-500">${lbl}</p><p id="${id}" class="text-2xl font-extrabold ${nc} mt-1">${def}</p></div><div class="w-10 h-10 rounded-xl ${bc} flex items-center justify-center text-lg">${ico}</div></div>`).join("");
+      $("tbmTableBody").innerHTML = [1,2,3,4,5,6].map(i => `<tr><td class="border border-slate-300 p-2 text-center">${i}</td><td class="border border-slate-300 p-2"></td><td class="border border-slate-300 p-2"></td><td class="border border-slate-300 p-2"></td></tr>`).join("");
+
+      const mkModal = (id, tid, title, maxW, body) => `<div id="${id}" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"><div class="bg-white rounded-2xl shadow-2xl ${maxW} w-full overflow-hidden my-auto border border-slate-200"><div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between"><h3 ${tid ? `id="${tid}"` : ""} class="text-sm font-bold">${title}</h3><button type="button" onclick="closeModal('${id}')" class="text-slate-400 hover:text-white cursor-pointer">✕</button></div>${body}</div></div>`;
+      const riskBox = (bg, tc, title, bId, lId, sId, lLbl, sLbl) => `<div class="p-3 ${bg} border rounded-xl"><div class="flex items-center justify-between mb-2"><span class="text-xs font-bold ${tc}">${title}</span><span id="${bId}" class="px-2 py-0.5 text-xs font-bold rounded-md"></span></div><div class="grid grid-cols-2 gap-3"><div><label for="${lId}" class="block text-[11px] font-semibold mb-1">${lLbl}</label><select id="${lId}" onchange="updateModalRiskPreviews()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"></select></div><div><label for="${sId}" class="block text-[11px] font-semibold mb-1">${sLbl}</label><select id="${sId}" onchange="updateModalRiskPreviews()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"></select></div></div></div>`;
+      const inpCls = "w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none";
+      const rows5x5 = [5,4,3,2,1].map(l => `<tr><td class="border border-slate-300 p-2 font-bold bg-slate-50 text-left">${L_OPTS[l-1]}</td>${[1,2,3,4,5].map(s => { const r = riskInfo(l,s); return `<td class="border border-slate-300 p-2 font-bold ${r.cls}">${r.score} (${r.label})</td>`; }).join("")}</tr>`).join("");
+
+      $("modalsRoot").innerHTML = [
+        mkModal("stepModal","stepModalTitle","Tambah Tahapan Kerja JSA","max-w-2xl",`<form id="stepForm" onsubmit="saveStep(event)" class="p-5 space-y-3.5 max-h-[82vh] overflow-y-auto"><input type="hidden" id="editStepIndex" value="-1"><div><label for="modalTahapan" class="block text-xs font-semibold text-slate-700 mb-1">Tahapan Pekerjaan <span class="text-rose-500">*</span></label><input id="modalTahapan" type="text" required placeholder="Contoh: Inspeksi Scaffolding & Pemasangan Harness" class="${inpCls}"></div><div><label for="modalBahaya" class="block text-xs font-semibold text-slate-700 mb-1">Potensi Bahaya (1 poin per baris) <span class="text-rose-500">*</span></label><textarea id="modalBahaya" rows="3" required placeholder="Jatuh dari ketinggian > 2 meter&#10;Kejatuhan alat kerja" class="${inpCls}"></textarea></div><div><label for="modalDampak" class="block text-xs font-semibold text-slate-700 mb-1">Dampak / Konsekuensi Risiko</label><input id="modalDampak" type="text" placeholder="Cedera parah, patah tulang, hingga fatalitas" class="${inpCls}"></div>${riskBox("bg-rose-50/70 border-rose-200","text-rose-900","Risiko Awal (Sebelum Pengendalian)","previewInitialBadge","modalLInitial","modalSInitial","Kemungkinan (L: 1–5)","Keparahan (S: 1–5)")}<div><label for="modalPengendalian" class="block text-xs font-semibold text-slate-700 mb-1">Tindakan Pengendalian (1 poin per baris) <span class="text-rose-500">*</span></label><textarea id="modalPengendalian" rows="3" required placeholder="[Rekayasa] Pastikan scaffolding bergreen-tag&#10;[APD] Wajib Full Body Harness double lanyard" class="${inpCls}"></textarea></div>${riskBox("bg-emerald-50/70 border-emerald-200","text-emerald-900","Risiko Sisa (Setelah Pengendalian)","previewResidualBadge","modalLResidual","modalSResidual","Kemungkinan Sisa (L: 1–5)","Keparahan Sisa (S: 1–5)")}<div><label for="modalPic" class="block text-xs font-semibold text-slate-700 mb-1">Penanggung Jawab (PIC)</label><input id="modalPic" type="text" placeholder="Pengawas Lapangan / Pekerja / HSE" class="${inpCls}"></div><div class="flex justify-end gap-2 pt-3 border-t border-slate-200"><button type="button" onclick="closeModal('stepModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button><button type="submit" class="px-5 py-2 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl shadow cursor-pointer">Simpan Tahapan</button></div></form>`),
+        mkModal("tagModal","tagModalTitle","Tambah Item","max-w-md",`<form onsubmit="saveTagItem(event)" class="p-5 space-y-4"><input type="hidden" id="tagTypeInput"><div><label for="tagValueInput" class="block text-xs font-semibold text-slate-700 mb-1">Nama Item Kustom</label><input id="tagValueInput" type="text" required placeholder="Ketik item baru..." class="${inpCls}"></div><div id="tagQuickSuggestions" class="flex flex-wrap gap-1.5"></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal('tagModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button><button type="submit" class="px-4 py-2 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl cursor-pointer">Tambahkan</button></div></form>`),
+        mkModal("templateModal","templateModalTitle","Simpan Templat Kontraktor","max-w-md",`<form onsubmit="saveTemplateForm(event)" class="p-5 space-y-4"><input type="hidden" id="templateModalMode" value="create"><input type="hidden" id="templateEditId" value=""><div><label for="templateNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nama Templat <span class="text-rose-500">*</span></label><input id="templateNameInput" type="text" required maxlength="100" placeholder="Contoh: Penggantian Pompa Boiler" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none"></div><p id="templateModalInfo" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3"></p><div class="flex justify-end gap-2"><button type="button" onclick="closeModal('templateModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button><button id="templateSubmitBtn" type="submit" class="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl cursor-pointer">Simpan Templat</button></div></form>`),
+        mkModal("excelImportModal","","📤 Buat Templat Kontraktor dari File Excel","max-w-2xl",`<form onsubmit="saveExcelImportTemplate(event)" class="p-5 space-y-4 max-h-[84vh] overflow-y-auto"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200"><div><span class="block text-[10px] font-bold uppercase text-slate-500">File Acuan Diunggah</span><p id="excelFileNameDisplay" class="text-xs font-bold text-slate-800 truncate mt-0.5">-</p></div><div><label for="excelSheetSelect" class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Pilih Worksheet Excel</label><select id="excelSheetSelect" onchange="parseSelectedExcelSheet()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-medium outline-none focus:ring-2 focus:ring-teal-500"></select></div></div><div><label for="excelTemplateName" class="block text-xs font-semibold text-slate-700 mb-1">Nama Templat Kontraktor <span class="text-rose-500">*</span></label><input id="excelTemplateName" type="text" required maxlength="100" placeholder="Contoh: Pengelasan Pipa Area Utilitas" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none"></div><div id="excelParseStatusBox" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border"><p id="excelParseStatus" class="text-xs leading-relaxed"></p><button id="btnRefineExcelAI" type="button" onclick="refineExcelWithAI()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 rounded-lg shadow-sm transition cursor-pointer shrink-0 disabled:opacity-60"><span id="excelAiSpinner" class="hidden w-3.5 h-3.5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin"></span><span id="excelAiLabel">✨ Ekstrak / Rapikan via AI</span></button></div><div id="excelPreviewBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 max-h-56 overflow-y-auto text-xs"></div><label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none"><input id="excelLoadAfterSave" type="checkbox" checked class="w-4 h-4 accent-teal-600 rounded"><span>Langsung muat templat ini ke dokumen JSA setelah disimpan</span></label><div class="flex justify-end gap-2 pt-3 border-t border-slate-200"><button type="button" onclick="closeModal('excelImportModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button><button id="btnSaveExcelTemplate" type="submit" class="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow cursor-pointer disabled:opacity-50">Simpan ke Templat Kontraktor</button></div></form>`),
+        mkModal("matrixModal","","Panduan Matriks Penilaian Risiko K3 (5 × 5)","max-w-4xl",`<div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs"><div class="overflow-x-auto"><table class="w-full text-center border-collapse border border-slate-300 text-[11px]"><thead><tr class="bg-slate-100"><th class="border border-slate-300 p-2 bg-slate-200">Kemungkinan (L) \\ Keparahan (S)</th>${S_OPTS.map(s => `<th class="border border-slate-300 p-2">${s}</th>`).join("")}</tr></thead><tbody>${rows5x5}</tbody></table></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]"><div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-1"><p class="font-bold text-slate-900">Hierarki Pengendalian Risiko (ISO 45001):</p><p>1. <strong>Eliminasi</strong> — Hilangkan sumber bahaya sepenuhnya.</p><p>2. <strong>Substitusi</strong> — Ganti bahan/alat/metode lebih aman.</p><p>3. <strong>Rekayasa</strong> — Isolasi, pelindung mesin, ventilasi, LOTO.</p><p>4. <strong>Administrasi</strong> — SOP, PTW, rambu, rotasi, pelatihan.</p><p>5. <strong>APD</strong> — Lapisan perlindungan terakhir pekerja.</p></div><div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1"><p class="font-bold text-slate-900">Tindakan Berdasarkan Tingkat Risiko:</p><p><span class="text-rose-700 font-bold">Ekstrem (17–25):</span> DILARANG mulai tanpa rekayasa ulang &amp; persetujuan Manajemen.</p><p><span class="text-orange-700 font-bold">Tinggi (10–16):</span> Wajib Izin Kerja Khusus (PTW) &amp; pengawasan ketat HSE.</p><p><span class="text-amber-700 font-bold">Sedang (5–9):</span> Terapkan SOP &amp; kontrol administratif yang jelas.</p><p><span class="text-emerald-700 font-bold">Rendah (1–4):</span> Dapat diterima dengan pemantauan rutin.</p></div></div></div>`),
+        `<div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4 border border-slate-200"><div class="flex items-start gap-3"><div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-lg">⚠️</div><div><h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Konfirmasi</h3><p id="confirmMessage" class="text-xs text-slate-600 mt-1"></p></div></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal('confirmModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button><button id="confirmActionBtn" type="button" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer">Ya, Lanjutkan</button></div></div></div>`
+      ].join("");
+
+      const fillSel = (id, arr) => { $(id).innerHTML = arr.map((t, i) => `<option value="${i + 1}">${t}</option>`).join(""); };
+      ["modalLInitial","modalLResidual"].forEach(id => fillSel(id, L_OPTS));
+      ["modalSInitial","modalSResidual"].forEach(id => fillSel(id, S_OPTS));
+    }
+
+    /* === 4. RENDER DOKUMEN, LOGO, TAG & TABEL === */
+    function syncMetadata() {
+      ALL_META.forEach(([id, key]) => { const v = $(id)?.value || ""; jsa[key] = key === "date" ? v : v.trim(); });
+      jsa.revision ||= "00";
+      renderHeader();
+      saveState();
+      if (suggestedTools.length) renderToolSuggestions();
+    }
+
+    function renderHeader() {
+      $("docNoDisplay").textContent = jsa.docNo || "-";
+      $("docRevisionDisplay").textContent = `Rev. ${jsa.revision || "00"}`;
+      $("docDateDisplay").textContent = fmtDate(jsa.date);
+      $("docJobTitleDisplay").textContent = jsa.jobTitle || "(Belum diisi)";
+      $("docCompanyDisplay").textContent = jsa.company || "-";
+      $("docDepartmentDisplay").textContent = jsa.department ? `Dept: ${jsa.department}` : "";
+      $("docLocationDisplay").textContent = jsa.location || "-";
+      $("docToolsDisplay").textContent = [jsa.tools, jsa.environment].filter(Boolean).join(" • ") || "-";
+      APPROVERS.forEach(([, k, sig]) => { $(sig).textContent = jsa[k] || "( ........................................ )"; });
+      const hasBrief = Boolean(jsa.safetySummary?.trim());
+      $("safetySummaryBox").classList.toggle("hidden", !hasBrief);
+      if (hasBrief) $("docSafetySummary").textContent = jsa.safetySummary;
+      renderLogos();
+    }
+
+    function handleLogoUpload(ev, side) {
+      const inp = ev.target, file = inp?.files?.[0]; if (!file) return;
+      if (!file.type?.startsWith("image/")) { inp.value = ""; return toast("Pilih gambar PNG, JPG, WEBP, atau SVG.", "warning"); }
+      if (file.size > 5 * 1024 * 1024) { inp.value = ""; return toast("Ukuran gambar maksimal 5 MB.", "warning"); }
+      const r = new FileReader();
+      r.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const sc = Math.min(1, 360 / (img.naturalWidth || 240), 140 / (img.naturalHeight || 100));
+            const tw = Math.max(1, Math.round((img.naturalWidth || 240) * sc)), th = Math.max(1, Math.round((img.naturalHeight || 100) * sc));
+            const cv = Object.assign(document.createElement("canvas"), { width: tw, height: th });
+            cv.getContext("2d").drawImage(img, 0, 0, tw, th);
+            const k = side === "contractor" ? "contractorLogo" : "clientLogo";
+            jsa[k] = cv.toDataURL("image/png"); jsa[k + "Meta"] = { width: tw, height: th };
+            renderLogos(); saveState(); toast(`Logo ${side === "contractor" ? "Kontraktor (kiri)" : "Klien (kanan)"} berhasil diunggah.`, "success");
+          } catch { toast("Gagal memproses gambar logo.", "error"); } finally { inp.value = ""; }
+        };
+        img.onerror = () => { toast("File gambar tidak valid.", "error"); inp.value = ""; };
+        img.src = e.target.result;
+      };
+      r.readAsDataURL(file);
+    }
+
+    function removeLogo(side) {
+      const k = side === "contractor" ? "contractorLogo" : "clientLogo";
+      jsa[k] = ""; jsa[k + "Meta"] = null; renderLogos(); saveState();
+      toast(`Logo ${side === "contractor" ? "Kontraktor" : "Klien"} dihapus.`, "info");
+    }
+
+    function renderLogos() {
+      [["contractorLogo","Contractor"],["clientLogo","Client"]].forEach(([k, cap]) => {
+        const src = jsa[k], ok = Boolean(src);
+        [`preview${cap}Logo`, `doc${cap}LogoImg`].forEach(id => ok ? ($(id).src = src) : $(id).removeAttribute("src"));
+        [`preview${cap}Logo`, `btnRemove${cap}Logo`, `doc${cap}LogoWrap`].forEach(id => $(id).classList.toggle("hidden", !ok));
+        [`preview${cap}Placeholder`, `doc${cap}Fallback`].forEach(id => $(id).classList.toggle("hidden", ok));
+      });
+    }
+
+    function renderTags() {
+      const mkChip = (t, act, cls) => PRESETS[t].map((it, i) => `<button type="button" onclick="togglePresetTag('${t}',${i})" class="px-2.5 py-1 text-[11px] font-medium rounded-lg border transition cursor-pointer ${act.includes(it) ? cls : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100"}">${act.includes(it) ? "✓" : "+"} ${esc(it)}</button>`).join("");
+      const mkTags = (t, arr, ico, cls, empty) => arr.length ? arr.map((it, i) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border rounded-lg ${cls}"><span>${ico} ${esc(it)}</span><button type="button" onclick="removeTag('${t}',${i})" class="print:hidden opacity-70 hover:text-rose-600 font-bold cursor-pointer">×</button></span>`).join("") : `<span class="text-xs text-slate-400 italic">${empty}</span>`;
+      $("apdPresetChips").innerHTML = mkChip("apd", jsa.apdWajib, "bg-emerald-600 text-white border-emerald-700");
+      $("ptwPresetChips").innerHTML = mkChip("ptw", jsa.izinKerjaTerkait, "bg-sky-600 text-white border-sky-700");
+      $("apdContainer").innerHTML = mkTags("apd", jsa.apdWajib, "✓", "bg-emerald-50 text-emerald-900 border-emerald-200", "Belum ada APD dipilih.");
+      $("ptwContainer").innerHTML = mkTags("ptw", jsa.izinKerjaTerkait, "📋", "bg-sky-50 text-sky-900 border-sky-200", "Belum ada PTW dipilih.");
+    }
+
+    const tagArr = t => (t === "apd" ? jsa.apdWajib : jsa.izinKerjaTerkait);
+    function togglePresetTag(t, idx) { const v = PRESETS[t][idx]; if (!v) return; const a = tagArr(t), i = a.indexOf(v); i >= 0 ? a.splice(i, 1) : a.push(v); renderTags(); saveState(); }
+    function removeTag(t, idx) { tagArr(t).splice(idx, 1); renderTags(); saveState(); }
+
+    const fmtCtrl = txt => esc(txt).replace(/^\[(Eliminasi|Substitusi|Rekayasa|Rekayasa Teknik|Administrasi|APD)\]/i, (_, k) => {
+      const m = { eliminasi:"bg-purple-100 text-purple-800", substitusi:"bg-indigo-100 text-indigo-800", rekayasa:"bg-sky-100 text-sky-800", administrasi:"bg-amber-100 text-amber-800" };
+      const cls = Object.entries(m).find(([key]) => k.toLowerCase().includes(key))?.[1] || "bg-emerald-100 text-emerald-800";
+      return `<span class="inline-block px-1.5 py-0.5 mr-1 text-[10px] font-bold rounded ${cls}">${k}</span>`;
+    });
+
+    function renderTable() {
+      const steps = jsa.langkahKerja || [], opt5 = sel => [1,2,3,4,5].map(v => `<option value="${v}" ${+sel === v ? "selected" : ""}>${v}</option>`).join("");
+      const rCell = (i, ph, l, s) => { const r = riskInfo(l, s); return `<td class="p-2 border-r border-slate-200 text-center"><div class="inline-flex flex-col items-center px-2 py-1 rounded-lg border ${r.cls} w-full"><span class="font-extrabold text-xs">${r.score}</span><span class="text-[9px] font-bold">${r.label}</span><span class="text-[10px] opacity-80 hidden print:inline">(${l}×${s})</span></div><div class="mt-1.5 flex items-center justify-center gap-1 print:hidden text-[10px]"><select onchange="updateInlineRisk(${i},'${ph}','L',this.value)" class="px-1 py-0.5 bg-white border border-slate-300 rounded font-semibold cursor-pointer">${opt5(l)}</select><span>×</span><select onchange="updateInlineRisk(${i},'${ph}','S',this.value)" class="px-1 py-0.5 bg-white border border-slate-300 rounded font-semibold cursor-pointer">${opt5(s)}</select></div></td>`; };
+      $("jsaTableBody").innerHTML = !steps.length
+        ? `<tr><td colspan="9" class="p-8 text-center text-slate-500">📝 Belum ada tahapan kerja. Klik <strong>Generate JSA dengan AI</strong>, pilih <strong>Templat Cepat</strong>, atau klik <strong>+ Tambah Baris</strong>.</td></tr>`
+        : steps.map((st, i) => `<tr class="hover:bg-slate-50/80 transition"><td class="p-2.5 border-r border-slate-200 text-center font-bold text-slate-700">${i+1}</td><td class="p-2.5 border-r border-slate-200 font-semibold text-slate-900">${esc(st.tahapan)}</td><td class="p-2.5 border-r border-slate-200"><ul class="list-disc pl-4 space-y-1 text-slate-700">${toArr(st.potensiBahaya).map(h => `<li>${esc(h)}</li>`).join("")}</ul></td><td class="p-2.5 border-r border-slate-200 text-slate-700">${esc(st.dampakRisiko || "-")}</td>${rCell(i,"awal",st.likelihoodAwal,st.severityAwal)}<td class="p-2.5 border-r border-slate-200"><ul class="list-disc pl-4 space-y-1.5 text-slate-800">${toArr(st.tindakanPengendalian).map(c => `<li>${fmtCtrl(c)}</li>`).join("")}</ul></td>${rCell(i,"akhir",st.likelihoodAkhir,st.severityAkhir)}<td class="p-2.5 border-r border-slate-200 text-center font-medium text-slate-700">${esc(st.pic || "-")}</td><td class="p-2 text-center print:hidden"><div class="flex flex-wrap items-center justify-center gap-1 text-xs"><button type="button" onclick="openStepModal(${i})" title="Edit" class="px-1.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded border border-amber-200 cursor-pointer">✏️</button><button type="button" onclick="duplicateStep(${i})" title="Duplikat" class="px-1.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded border border-sky-200 cursor-pointer">📄</button><button type="button" onclick="moveStep(${i},-1)" title="Naik" ${i===0?"disabled":""} class="px-1.5 py-1 bg-slate-100 hover:bg-slate-200 rounded border border-slate-200 cursor-pointer disabled:opacity-30">↑</button><button type="button" onclick="moveStep(${i},1)" title="Turun" ${i===steps.length-1?"disabled":""} class="px-1.5 py-1 bg-slate-100 hover:bg-slate-200 rounded border border-slate-200 cursor-pointer disabled:opacity-30">↓</button><button type="button" onclick="deleteStep(${i})" title="Hapus" class="px-1.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded border border-rose-200 cursor-pointer">🗑️</button></div></td></tr>`).join("");
+      const st = calcStats();
+      $("statSteps").textContent = st.totalSteps; $("statHazards").textContent = st.totalHazards;
+      $("statHighInitial").textContent = st.highInitial; $("statSafeResidual").textContent = `${st.safePct}%`;
+    }
+
+    function updateInlineRisk(i, ph, f, v) { const st = jsa.langkahKerja[i]; if (!st) return; st[(f === "L" ? "likelihood" : "severity") + (ph === "awal" ? "Awal" : "Akhir")] = clamp5(v); renderTable(); saveState(); }
+    function renderAll() { ALL_META.forEach(([id, k]) => { if ($(id)) $(id).value = jsa[k] ?? ""; }); renderHeader(); renderTags(); renderTable(); renderCTemplates(); }
+
+    /* === 5. CRUD LANGKAH KERJA, TAG & TEMPLAT === */
+    function openStepModal(i = -1) {
+      $("editStepIndex").value = i;
+      const st = i >= 0 ? jsa.langkahKerja[i] : null;
+      $("stepModalTitle").textContent = st ? `Edit Tahapan Kerja #${i + 1}` : "Tambah Tahapan Kerja JSA";
+      if (st) {
+        $("modalTahapan").value = st.tahapan || ""; $("modalBahaya").value = toArr(st.potensiBahaya).join("\n");
+        $("modalDampak").value = st.dampakRisiko || ""; $("modalPengendalian").value = toArr(st.tindakanPengendalian).join("\n");
+        $("modalLInitial").value = clamp5(st.likelihoodAwal); $("modalSInitial").value = clamp5(st.severityAwal);
+        $("modalLResidual").value = clamp5(st.likelihoodAkhir); $("modalSResidual").value = clamp5(st.severityAkhir);
+        $("modalPic").value = st.pic || "";
+      } else {
+        $("stepForm").reset(); $("editStepIndex").value = -1;
+        $("modalLInitial").value = 3; $("modalSInitial").value = 4; $("modalLResidual").value = 1; $("modalSResidual").value = 2;
+      }
+      updateModalRiskPreviews(); openModal("stepModal");
+    }
+
+    function updateModalRiskPreviews() {
+      [["previewInitialBadge","modalLInitial","modalSInitial"],["previewResidualBadge","modalLResidual","modalSResidual"]].forEach(([b, l, s]) => {
+        const r = riskInfo($(l).value, $(s).value);
+        $(b).className = `px-2.5 py-0.5 text-xs font-bold rounded-md border ${r.cls}`;
+        $(b).textContent = `Skor ${r.score} — ${r.label}`;
+      });
+    }
+
+    function saveStep(e) {
+      e.preventDefault();
+      const idx = parseInt($("editStepIndex").value, 10), lines = id => $(id).value.split("\n").map(s => s.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+      const step = mkStep($("modalTahapan").value.trim(), lines("modalBahaya"), $("modalDampak").value.trim() || "-", clamp5($("modalLInitial").value), clamp5($("modalSInitial").value), lines("modalPengendalian"), clamp5($("modalLResidual").value), clamp5($("modalSResidual").value), $("modalPic").value.trim() || "Pengawas & Pekerja");
+      if (!step.tahapan || !step.potensiBahaya.length || !step.tindakanPengendalian.length) return toast("Lengkapi Tahapan, Potensi Bahaya, dan Tindakan Pengendalian.", "warning");
+      idx >= 0 ? (jsa.langkahKerja[idx] = step, toast(`Tahapan #${idx + 1} diperbarui.`, "success")) : (jsa.langkahKerja.push(step), toast("Tahapan kerja baru ditambahkan.", "success"));
+      closeModal("stepModal"); renderTable(); saveState();
+    }
+
+    function duplicateStep(i) { const cp = clone(jsa.langkahKerja[i]); cp.tahapan += " (Salinan)"; jsa.langkahKerja.splice(i + 1, 0, cp); renderTable(); saveState(); toast(`Tahapan #${i + 1} diduplikat.`, "info"); }
+    function moveStep(i, d) { const t = i + d; if (t < 0 || t >= jsa.langkahKerja.length) return; [jsa.langkahKerja[i], jsa.langkahKerja[t]] = [jsa.langkahKerja[t], jsa.langkahKerja[i]]; renderTable(); saveState(); }
+    function deleteStep(i) { confirmBox("Hapus Tahapan Kerja?", `Hapus tahapan #${i + 1} ("${jsa.langkahKerja[i]?.tahapan}")?`, () => { jsa.langkahKerja.splice(i, 1); renderTable(); saveState(); toast("Tahapan dihapus.", "info"); }); }
+
+    function promptAddTag(t) {
+      $("tagTypeInput").value = t; $("tagValueInput").value = "";
+      $("tagModalTitle").textContent = t === "apd" ? "Tambah Alat Pelindung Diri (APD)" : "Tambah Izin Kerja (PTW)";
+      const avail = PRESETS[t].filter(x => !tagArr(t).includes(x)).slice(0, 6);
+      $("tagQuickSuggestions").innerHTML = avail.length ? `<div class="w-full text-[11px] font-semibold text-slate-500">Saran cepat:</div>` + avail.map(x => `<button type="button" data-val="${esc(x)}" onclick="$('tagValueInput').value=this.dataset.val" class="px-2 py-1 text-[11px] bg-slate-100 hover:bg-amber-100 rounded-lg border border-slate-200 cursor-pointer">+ ${esc(x)}</button>`).join("") : "";
+      openModal("tagModal"); setTimeout(() => $("tagValueInput").focus(), 40);
+    }
+
+    function saveTagItem(e) {
+      e.preventDefault();
+      const t = $("tagTypeInput").value, v = $("tagValueInput").value.trim(); if (!v) return;
+      const a = tagArr(t);
+      if (!a.includes(v)) { a.push(v); renderTags(); saveState(); toast(`"${v}" ditambahkan.`, "success"); } else toast(`"${v}" sudah ada.`, "warning");
+      closeModal("tagModal");
+    }
+
+    function loadTemplate(k) { const t = TPL[k]; if (!t) return; clearToolSuggestions(); jsa = { ...jsa, ...clone(t), date: todayISO() }; renderAll(); saveState(); toast(`Templat "${t.jobTitle}" dimuat.`, "success"); }
+
+    function renderCTemplates() {
+      $("contractorTemplatesCount").textContent = `${cTemplates.length} Tersimpan`;
+      $("contractorTemplatesContainer").innerHTML = !cTemplates.length
+        ? `<div class="w-full px-3.5 py-2 text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-300 rounded-xl">Belum ada templat kontraktor. Klik <strong class="text-teal-800">"📤 Unggah Excel Acuan"</strong> di atas atau <strong class="text-teal-800">"Simpan sebagai Templat"</strong> di atas tabel JSA.</div>`
+        : cTemplates.map(t => `<div class="inline-flex items-center bg-teal-50 border border-teal-200 rounded-xl overflow-hidden"><button type="button" onclick="loadContractorTemplate('${esc(t.id)}')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-teal-950 hover:bg-teal-100 cursor-pointer">📁 <span class="max-w-[220px] truncate">${esc(t.name)}</span> <span class="px-1.5 py-0.5 text-[10px] font-semibold bg-white text-teal-800 border border-teal-200 rounded">${t.data?.langkahKerja?.length || 0} baris</span></button><button type="button" onclick="openRenameTemplateModal('${esc(t.id)}')" title="Ganti Nama" class="p-2 text-xs border-l border-teal-200 bg-white/70 hover:bg-amber-50 cursor-pointer">✏️</button><button type="button" onclick="deleteContractorTemplate('${esc(t.id)}')" title="Hapus" class="p-2 text-xs border-l border-teal-200 bg-white/70 hover:bg-rose-50 cursor-pointer">🗑️</button></div>`).join("");
+    }
+
+    function openSaveTemplateModal() {
+      syncMetadata();
+      if (!jsa.langkahKerja.length) return toast("Isi minimal 1 tahapan sebelum menyimpan templat.", "warning");
+      $("templateModalMode").value = "create"; $("templateEditId").value = "";
+      $("templateModalTitle").textContent = "Simpan sebagai Templat Kontraktor"; $("templateSubmitBtn").textContent = "Simpan Templat";
+      $("templateNameInput").value = jsa.jobTitle || "";
+      $("templateModalInfo").textContent = `Menyimpan ${jsa.langkahKerja.length} tahapan, ${jsa.apdWajib.length} APD, ${jsa.izinKerjaTerkait.length} PTW, dan detail pekerjaan saat ini.`;
+      openModal("templateModal"); setTimeout(() => { $("templateNameInput").focus(); $("templateNameInput").select(); }, 40);
+    }
+
+    function openRenameTemplateModal(id) {
+      const t = cTemplates.find(x => x.id === id); if (!t) return;
+      $("templateModalMode").value = "rename"; $("templateEditId").value = id;
+      $("templateModalTitle").textContent = "Ganti Nama Templat Kontraktor"; $("templateSubmitBtn").textContent = "Simpan Nama";
+      $("templateNameInput").value = t.name; $("templateModalInfo").textContent = "Mengubah nama templat tanpa memengaruhi isi tabel JSA.";
+      openModal("templateModal"); setTimeout(() => { $("templateNameInput").focus(); $("templateNameInput").select(); }, 40);
+    }
+
+    function saveTemplateForm(e) {
+      e.preventDefault();
+      const mode = $("templateModalMode").value, editId = $("templateEditId").value, name = $("templateNameInput").value.trim();
+      if (!name) return toast("Nama templat wajib diisi.", "warning");
+      if (cTemplates.some(t => t.id !== editId && t.name.toLowerCase() === name.toLowerCase())) return toast("Nama templat sudah digunakan.", "warning");
+      if (mode === "rename") {
+        const t = cTemplates.find(x => x.id === editId);
+        if (t) { t.name = name; saveCTpl(); renderCTemplates(); toast(`Nama templat diganti menjadi "${name}".`, "success"); }
+      } else {
+        syncMetadata();
+        const { contractorLogo, contractorLogoMeta, clientLogo, clientLogoMeta, date, ...snap } = jsa;
+        cTemplates.push({ id: `ctpl_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, name, data: clone({ ...snap, jobTitle: snap.jobTitle || name }) });
+        saveCTpl(); renderCTemplates(); toast(`Templat "${name}" disimpan.`, "success");
+      }
+      closeModal("templateModal");
+    }
+
+    function loadContractorTemplate(id) { const t = cTemplates.find(x => x.id === id); if (!t) return; clearToolSuggestions(); jsa = { ...jsa, ...clone(t.data), date: todayISO() }; renderAll(); saveState(); toast(`Templat "${t.name}" dimuat.`, "success"); }
+    function deleteContractorTemplate(id) { const i = cTemplates.findIndex(x => x.id === id); if (i < 0) return; const n = cTemplates[i].name; confirmBox("Hapus Templat Kontraktor?", `Hapus templat "${n}" dari daftar tersimpan?`, () => { cTemplates.splice(i, 1); saveCTpl(); renderCTemplates(); toast(`Templat "${n}" dihapus.`, "info"); }); }
+    function confirmResetDocument() {
+      confirmBox("Buat Dokumen JSA Baru?", "Seluruh isi tahapan dan metadata saat ini akan dikosongkan (logo tetap dipertahankan).", () => {
+        clearToolSuggestions();
+        jsa = { ...jsa, docNo: `JSA/HSE/${new Date().getFullYear()}/001`, revision: "00", jobTitle: "", location: "", date: todayISO(), tools: "", environment: "", preparedBy: "", reviewedBy: "", approvedBy: "", safetySummary: "", apdWajib: ["Helm Safety (SNI/ANSI)","Sepatu Safety (Steel Toe)"], izinKerjaTerkait: ["Izin Kerja Umum (General PTW)"], langkahKerja: [] };
+        renderAll(); saveState(); toast("Dokumen JSA baru disiapkan.", "info");
+      });
+    }
+
+    /* === 6. IMPOR EXCEL & INTEGRASI GEMINI AI === */
+    const splitList = v => { const raw = String(v ?? "").trim(); if (!raw || raw === "-") return []; const ln = raw.split(/\r?\n/).map(s => s.replace(/^[-•*▪▫]\s*/, "").trim()).filter(Boolean); return ln.length > 1 ? ln : raw.split(/\s*[;|]\s*/).map(s => s.replace(/^[-•*▪▫]\s*/, "").trim()).filter(Boolean); };
+    const parsePair = (v, dL, dS) => { const m = String(v ?? "").match(/([1-5])\s*[x×*]\s*([1-5])/i); return m ? { l: +m[1], s: +m[2] } : { l: dL, s: dS }; };
+
+    function handleExcelTemplateUpload(ev) {
+      const inp = ev.target, file = inp?.files?.[0]; if (!file) return;
+      if (!/\.(xlsx|xls|csv)$/i.test(file.name)) { inp.value = ""; return toast("Format tidak didukung. Unggah .xlsx, .xls, atau .csv.", "warning"); }
+      if (file.size > 10 * 1024 * 1024) { inp.value = ""; return toast("Ukuran file Excel maksimal 10 MB.", "warning"); }
+      if (!window.XLSX) { inp.value = ""; return toast("Pustaka pembaca Excel (SheetJS) belum termuat.", "error"); }
+      const r = new FileReader();
+      r.onload = e => {
+        try {
+          const wb = window.XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          if (!wb.SheetNames?.length) throw new Error("Workbook kosong.");
+          xlImport = { fileName: file.name, workbook: wb, rawText: "", parsed: null };
+          $("excelSheetSelect").innerHTML = wb.SheetNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+          $("excelSheetSelect").value = wb.SheetNames.find(n => /jsa/i.test(n)) || wb.SheetNames[0];
+          $("excelFileNameDisplay").textContent = file.name;
+          parseSelectedExcelSheet(); openModal("excelImportModal");
+        } catch (err) { toast("Gagal membaca Excel: " + (err.message || "File tidak valid."), "error"); } finally { inp.value = ""; }
+      };
+      r.onerror = () => { inp.value = ""; toast("Gagal membaca file dari perangkat.", "error"); };
+      r.readAsArrayBuffer(file);
+    }
+
+    function parseSelectedExcelSheet() {
+      const wb = xlImport.workbook; if (!wb) return;
+      const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[$("excelSheetSelect").value || wb.SheetNames[0]], { header: 1, defval: "" });
+      xlImport.rawText = rows.filter(r => r.some(c => String(c ?? "").trim())).slice(0, 120).map(r => r.map(c => String(c ?? "").replace(/\s+/g, " ").trim()).join(" | ")).join("\n").slice(0, 14000);
+      const base = xlImport.fileName.replace(/\.(xlsx|xls|csv)$/i, "").replace(/[_-]+/g, " ").trim();
+      xlImport.parsed = extractJsaRows(rows, base);
+      $("excelTemplateName").value = xlImport.parsed.jobTitle || base || "Templat Kontraktor";
+      renderExcelPreview();
+    }
+
+    function extractJsaRows(rows, fbTitle) {
+      const meta = { docNo:"", revision:"00", jobTitle:"", company:"", department:"", location:"", tools:"", environment:"", preparedBy:"", reviewedBy:"", approvedBy:"", safetySummary:"", apdWajib:[], izinKerjaTerkait:[], langkahKerja:[] };
+      const hdrIdx = rows.slice(0, 40).findIndex(r => { const j = r.map(c => String(c ?? "").toLowerCase()).join(" "); return /(tahapan|langkah|pekerjaan|aktivitas|uraian|job\s*step|activity|task)/i.test(j) && /(bahaya|hazard|potensi|pengendalian|kontrol|control|mitigasi)/i.test(j); });
+      const matchers = [[/^(no\.?\s*dokumen|nomor\s*dokumen|doc\.?\s*no)/i,"docNo"],[/^(revisi|rev)/i,"revision"],[/^(nama\s*pekerjaan|pekerjaan|aktivitas|job\s*title|judul)/i,"jobTitle"],[/^(perusahaan|kontraktor|company|instansi)/i,"company"],[/^(departemen|divisi|dept|department)/i,"department"],[/^(lokasi|area\s*kerja|location|site)/i,"location"],[/^(peralatan|alat|mesin|tools|equipment)/i,"tools"],[/^(kondisi\s*khusus|catatan\s*khusus|lingkungan|regulasi|environment)/i,"environment"],[/^(penyusun|disusun\s*oleh|pengawas|prepared)/i,"preparedBy"],[/^(diperiksa|pemeriksa|reviewed)/i,"reviewedBy"],[/^(disetujui|penyetuju|approved)/i,"approvedBy"],[/^(apd|alat\s*pelindung|ppe)/i,"apdWajib"],[/^(izin\s*kerja|ptw|permit)/i,"izinKerjaTerkait"]];
+      for (let r = 0; r < (hdrIdx > 0 ? hdrIdx : Math.min(rows.length, 12)); r++) {
+        (rows[r] || []).forEach((cell, c, row) => {
+          const txt = String(cell ?? "").trim(); if (!txt) return;
+          if (/^safety\s*brief\s*:/i.test(txt)) return (meta.safetySummary = txt.replace(/^safety\s*brief\s*:\s*/i, "").trim());
+          const mDoc = txt.match(/^(?:no\.?\s*dokumen|doc\.?\s*no)\s*:\s*(.+)$/i); if (mDoc && !meta.docNo) return (meta.docNo = mDoc[1].trim());
+          const mRev = txt.match(/^revisi\s*:\s*(?:rev\.?\s*)?(.+)$/i); if (mRev) return (meta.revision = mRev[1].trim());
+          const hit = matchers.find(([rx]) => rx.test(txt)); if (!hit) return;
+          const val = row.slice(c + 1, c + 5).map(v => String(v ?? "").trim()).find(v => v && v !== ":") || "";
+          if (!val || val === "-") return;
+          if (hit[1] === "apdWajib" || hit[1] === "izinKerjaTerkait") meta[hit[1]] = val.split(/\s*[,;|]\s*/).map(s => s.trim()).filter(Boolean);
+          else if (!meta[hit[1]]) meta[hit[1]] = hit[1] === "revision" ? val.replace(/^rev\.?\s*/i, "").trim() : val;
+        });
+      }
+      if (hdrIdx < 0) return { ...meta, jobTitle: meta.jobTitle || fbTitle || "" };
+      const h1R = rows[hdrIdx] || [], h2R = rows[hdrIdx + 1] || [], twoR = h2R.some(c => /^(l|s|skor|tingkat|likelihood|severity)$/i.test(String(c ?? "").trim()));
+      const col = { step:-1, hazard:-1, impact:-1, ctrl:-1, pic:-1, l1:-1, s1:-1, r1:-1, l2:-1, s2:-1, r2:-1 }, lCols = [], sCols = [];
+      for (let c = 0; c < Math.max(h1R.length, twoR ? h2R.length : 0); c++) {
+        const h1 = String(h1R[c] ?? "").toLowerCase().trim(), h2 = twoR ? String(h2R[c] ?? "").toLowerCase().trim() : "", h = `${h1} ${h2}`.trim();
+        if (col.step < 0 && /(tahapan|langkah|job\s*step|aktivitas|pekerjaan|uraian|task)/i.test(h1)) col.step = c;
+        else if (col.hazard < 0 && /(bahaya|hazard|potensi)/i.test(h1)) col.hazard = c;
+        else if (col.impact < 0 && /(dampak|konsekuensi|consequence|impact)/i.test(h1)) col.impact = c;
+        else if (col.ctrl < 0 && /(pengendalian|kontrol|control|mitigasi|pencegahan|tindakan)/i.test(h1)) col.ctrl = c;
+        else if (col.pic < 0 && /(^pic$|penanggung|responsible|pelaksana)/i.test(h1)) col.pic = c;
+        if (/^(l\s*awal|likelihood\s*awal|kemungkinan\s*awal)$/i.test(h)) col.l1 = c;
+        else if (/^(s\s*awal|severity\s*awal|keparahan\s*awal)$/i.test(h)) col.s1 = c;
+        else if (/^(l\s*sisa|l\s*akhir|likelihood\s*(sisa|akhir))$/i.test(h)) col.l2 = c;
+        else if (/^(s\s*sisa|s\s*akhir|severity\s*(sisa|akhir))$/i.test(h)) col.s2 = c;
+        else if (/^(l|likelihood|kemungkinan)$/i.test(h2 || h1)) lCols.push(c);
+        else if (/^(s|severity|keparahan)$/i.test(h2 || h1)) sCols.push(c);
+        else if (col.r1 < 0 && /risiko\s*awal|initial\s*risk/i.test(h1)) col.r1 = c;
+        else if (col.r2 < 0 && /risiko\s*(sisa|akhir)|residual\s*risk/i.test(h1)) col.r2 = c;
+      }
+      if (col.l1 < 0 && lCols[0] !== undefined) col.l1 = lCols[0]; if (col.s1 < 0 && sCols[0] !== undefined) col.s1 = sCols[0];
+      if (col.l2 < 0 && lCols[1] !== undefined) col.l2 = lCols[1]; if (col.s2 < 0 && sCols[1] !== undefined) col.s2 = sCols[1];
+      for (let r = hdrIdx + (twoR ? 2 : 1), empty = 0; r < rows.length; r++) {
+        const row = rows[r] || [], line = row.map(x => String(x ?? "").trim()).join(" ").trim();
+        if (!line) { if (++empty >= 3) break; continue; }
+        empty = 0;
+        if (/^(disusun\s*oleh|diperiksa\s*oleh|disetujui\s*oleh)/i.test(line)) {
+          const nxt = rows[r + 1] || [];
+          row.forEach((cv, ci) => {
+            const lbl = String(cv ?? "").toLowerCase(), nm = String(nxt[ci] ?? "").split(/\r?\n/).map(s => s.trim()).find(s => s && !/^tanda\s*tangan/i.test(s) && !/^\(\s*\.+\s*\)$/.test(s)) || "";
+            if (!nm) return;
+            if (/disusun/.test(lbl) && !meta.preparedBy) meta.preparedBy = nm;
+            else if (/diperiksa/.test(lbl) && !meta.reviewedBy) meta.reviewedBy = nm;
+            else if (/disetujui/.test(lbl) && !meta.approvedBy) meta.approvedBy = nm;
+          });
+          break;
+        }
+        if (/^(daftar\s*hadir|keterangan\s*skor|matriks\s*risiko)/i.test(line)) break;
+        const stepTxt = col.step >= 0 ? String(row[col.step] ?? "").trim() : "";
+        const hz = col.hazard >= 0 ? splitList(row[col.hazard]) : [], ct = col.ctrl >= 0 ? splitList(row[col.ctrl]) : [];
+        if (!stepTxt && (hz.length || ct.length) && meta.langkahKerja.length) { const prev = meta.langkahKerja.at(-1); prev.potensiBahaya.push(...hz); prev.tindakanPengendalian.push(...ct); continue; }
+        if (!stepTxt) continue;
+        const p1 = parsePair(col.r1 >= 0 ? row[col.r1] : "", 3, 4), p2 = parsePair(col.r2 >= 0 ? row[col.r2] : "", 1, 2);
+        const cNum = (ci, fb) => (ci >= 0 && +row[ci] ? clamp5(row[ci]) : fb);
+        meta.langkahKerja.push(mkStep(stepTxt, hz.length ? hz : ["Potensi bahaya lapangan (perlu verifikasi)"], col.impact >= 0 && String(row[col.impact] ?? "").trim() ? String(row[col.impact]).trim() : "Cedera kerja / insiden K3", cNum(col.l1, p1.l), cNum(col.s1, p1.s), ct.length ? ct : ["[Administrasi] Terapkan SOP kerja aman & pengawasan lapangan"], cNum(col.l2, p2.l), cNum(col.s2, p2.s), col.pic >= 0 && String(row[col.pic] ?? "").trim() ? String(row[col.pic]).trim() : "Pengawas & Pekerja"));
+      }
+      meta.jobTitle ||= fbTitle || "";
+      return meta;
+    }
+
+    function renderExcelPreview() {
+      const p = xlImport.parsed, cnt = p?.langkahKerja?.length || 0, ok = cnt > 0;
+      $("excelParseStatusBox").className = `flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border ${ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-950"}`;
+      $("excelParseStatus").innerHTML = ok ? `✅ Berhasil membaca <strong>${cnt} tahapan kerja</strong>, <strong>${p.apdWajib.length} APD</strong>, dan <strong>${p.izinKerjaTerkait.length} PTW</strong> secara otomatis. Anda dapat langsung menyimpan atau merapikannya via AI.` : `⚠️ Format tabel Excel tidak standar sehingga tahapan belum terbaca otomatis. Klik <strong>"✨ Ekstrak / Rapikan via AI"</strong> untuk mengonversi isi Excel ini secara cerdas.`;
+      $("btnSaveExcelTemplate").disabled = !ok;
+      $("excelPreviewBox").innerHTML = !ok
+        ? `<div class="text-slate-500 italic">Cuplikan teks mentah worksheet:<pre class="mt-2 p-2 bg-white border border-slate-200 rounded-lg text-[10px] whitespace-pre-wrap max-h-36 overflow-y-auto">${esc(xlImport.rawText.slice(0, 1200) || "(Sheet kosong)")}</pre></div>`
+        : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pb-2 border-b border-slate-200 text-[11px]"><div><span class="text-slate-500">Pekerjaan:</span> <strong>${esc(p.jobTitle || "-")}</strong></div><div><span class="text-slate-500">Perusahaan:</span> <strong>${esc(p.company || "-")}</strong></div><div><span class="text-slate-500">Lokasi:</span> ${esc(p.location || "-")}</div><div><span class="text-slate-500">APD Wajib:</span> ${esc(p.apdWajib.join(", ") || "-")}</div></div><div class="space-y-1.5">${p.langkahKerja.map((s, i) => { const r1 = riskInfo(s.likelihoodAwal, s.severityAwal), r2 = riskInfo(s.likelihoodAkhir, s.severityAkhir); return `<div class="p-2 bg-white border border-slate-200 rounded-lg flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-bold text-slate-800">${i+1}. ${esc(s.tahapan)}</p><p class="text-[11px] text-slate-600 truncate">Bahaya: ${esc(s.potensiBahaya.join("; "))}</p><p class="text-[11px] text-slate-500 truncate">Kontrol: ${esc(s.tindakanPengendalian.join("; "))}</p></div><div class="flex items-center gap-1 shrink-0 text-[10px] font-bold"><span class="px-1.5 py-0.5 rounded border ${r1.cls}">${r1.score}</span><span>→</span><span class="px-1.5 py-0.5 rounded border ${r2.cls}">${r2.score}</span></div></div>`; }).join("")}</div>`;
+    }
+
+    function saveExcelImportTemplate(e) {
+      e.preventDefault();
+      const name = $("excelTemplateName").value.trim(), p = xlImport.parsed;
+      if (!name) return toast("Nama templat kontraktor wajib diisi.", "warning");
+      if (!p?.langkahKerja?.length) return toast("Belum ada tahapan terbaca. Gunakan tombol 'Ekstrak / Rapikan via AI'.", "warning");
+      if (cTemplates.some(t => t.name.toLowerCase() === name.toLowerCase())) return toast("Nama templat sudah ada. Gunakan nama lain.", "warning");
+      const id = `ctpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      cTemplates.push({ id, name, data: clone({ ...p, jobTitle: p.jobTitle || name }) });
+      saveCTpl(); renderCTemplates(); closeModal("excelImportModal");
+      $("excelLoadAfterSave").checked ? loadContractorTemplate(id) : toast(`Templat kontraktor "${name}" berhasil disimpan.`, "success");
+    }
+
+    const STEP_SCHEMA = { type:"ARRAY", items:{ type:"OBJECT", properties:{ tahapan:{type:"STRING"}, potensiBahaya:{type:"ARRAY",items:{type:"STRING"}}, dampakRisiko:{type:"STRING"}, likelihoodAwal:{type:"INTEGER"}, severityAwal:{type:"INTEGER"}, tindakanPengendalian:{type:"ARRAY",items:{type:"STRING"}}, likelihoodAkhir:{type:"INTEGER"}, severityAkhir:{type:"INTEGER"}, pic:{type:"STRING"} }, required:["tahapan","potensiBahaya","dampakRisiko","likelihoodAwal","severityAwal","tindakanPengendalian","likelihoodAkhir","severityAkhir","pic"] } };
+    const normSteps = arr => (arr || []).map(s => mkStep(String(s.tahapan||"Tahapan").trim(), toArr(s.potensiBahaya), String(s.dampakRisiko||"-").trim(), clamp5(s.likelihoodAwal), clamp5(s.severityAwal), toArr(s.tindakanPengendalian), clamp5(s.likelihoodAkhir), clamp5(s.severityAkhir), String(s.pic||"Pengawas & Pekerja").trim()));
+
+    async function fetchGeminiJSON(prompt, sys, schema) {
+      const body = JSON.stringify({ contents:[{parts:[{text:prompt}]}], systemInstruction:{parts:[{text:sys}]}, generationConfig:{ responseMimeType:"application/json", responseSchema:schema } });
+      for (let i = 0, d = 1000; i <= 3; i++, d *= 2) {
+        try {
+          const res = await fetch(GEMINI_URL, { method:"POST", headers:{"Content-Type":"application/json"}, body });
+          if (res.ok) {
+            const raw = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            return JSON.parse(raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/i,"").trim());
+          }
+          if ((res.status === 429 || res.status >= 500) && i < 3) { await new Promise(r => setTimeout(r, d)); continue; }
+          throw new Error(`HTTP ${res.status}`);
+        } catch (err) { if (i === 3) throw err; await new Promise(r => setTimeout(r, d)); }
+      }
+    }
+
+    async function callGemini(prompt, sys, extra = {}, req = []) {
+      const data = await fetchGeminiJSON(prompt, sys, { type:"OBJECT", properties:{ ...extra, safetySummary:{type:"STRING"}, apdWajib:{type:"ARRAY",items:{type:"STRING"}}, izinKerjaTerkait:{type:"ARRAY",items:{type:"STRING"}}, langkahKerja:STEP_SCHEMA }, required:[...req,"safetySummary","apdWajib","izinKerjaTerkait","langkahKerja"] });
+      if (!Array.isArray(data?.langkahKerja) || !data.langkahKerja.length) throw new Error("Kosong");
+      return data;
+    }
+
+    /* Fitur AI Saran Peralatan, Mesin & Material Utama */
+    function clearToolSuggestions() {
+      suggestedTools = [];
+      $("toolsSuggestBox")?.classList.add("hidden");
+    }
+
+    function renderToolSuggestions() {
+      const box = $("toolsSuggestBox"), wrap = $("toolsSuggestChips");
+      if (!box || !wrap) return;
+      if (!suggestedTools.length) return box.classList.add("hidden");
+      const cur = (jsa.tools || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+      wrap.innerHTML = suggestedTools.map((item, i) => {
+        const active = cur.includes(item.toLowerCase());
+        return `<button type="button" onclick="toggleToolSuggestion(${i})" class="px-2.5 py-1 text-[11px] font-medium rounded-lg border transition cursor-pointer ${active ? "bg-amber-500 text-slate-950 border-amber-600 font-semibold" : "bg-white text-slate-700 border-amber-200 hover:bg-amber-100"}">${active ? "✓" : "+"} ${esc(item)}</button>`;
+      }).join("");
+      box.classList.remove("hidden");
+    }
+
+    function toggleToolSuggestion(idx) {
+      const item = suggestedTools[idx]; if (!item) return;
+      const list = ($("inputTools").value || "").split(",").map(s => s.trim()).filter(Boolean);
+      const pos = list.findIndex(x => x.toLowerCase() === item.toLowerCase());
+      pos >= 0 ? list.splice(pos, 1) : list.push(item);
+      $("inputTools").value = list.join(", ");
+      syncMetadata();
+    }
+
+    async function suggestToolsWithAI() {
+      syncMetadata();
+      if (!jsa.jobTitle) { $("inputJobTitle").focus(); return toast("Isi 'Nama Pekerjaan / Aktivitas' terlebih dahulu untuk mendapatkan saran AI.", "warning"); }
+      await withBusy("btnSuggestTools", "toolsAiSpinner", "toolsAiLabel", "Mencari...", "✨ Saran", async () => {
+        try {
+          const data = await fetchGeminiJSON(
+            `Berikan daftar Peralatan, Mesin & Material Utama untuk aktivitas kerja berikut:\n- Nama Pekerjaan: ${jsa.jobTitle}\n- Departemen: ${jsa.department || "-"}\n- Lokasi: ${jsa.location || "-"}\n- Catatan Khusus: ${jsa.environment || "-"}`,
+            "Anda Ahli K3 & Teknik Industri Indonesia. Berikan 6 hingga 10 saran spesifik Peralatan, Mesin, Alat Bantu, dan Material Utama yang paling relevan untuk pekerjaan tersebut dalam Bahasa Indonesia yang ringkas (nama alat/material saja, tanpa penjelasan panjang). Kembalikan HANYA JSON sesuai skema.",
+            { type:"OBJECT", properties:{ items:{ type:"ARRAY", items:{ type:"STRING" } } }, required:["items"] }
+          );
+          const items = [...new Set(toArr(data?.items))];
+          if (!items.length) throw new Error("Saran kosong");
+          suggestedTools = items;
+          $("inputTools").value = items.join(", ");
+          syncMetadata();
+          toast(`AI menambahkan ${items.length} saran Peralatan, Mesin & Material Utama!`, "success");
+        } catch {
+          toast("Gagal mengambil saran AI. Silakan coba lagi beberapa saat.", "error", 5000);
+        }
+      });
+    }
+
+    async function generateJSAWithAI() {
+      syncMetadata();
+      if (!jsa.jobTitle) { $("inputJobTitle").focus(); return toast("Isi 'Nama Pekerjaan / Aktivitas' terlebih dahulu.", "warning"); }
+      await withBusy("btnGenerateAI","aiSpinner","btnGenerateLabel","Menyusun JSA...","✨ Generate JSA dengan AI", async () => {
+        try {
+          const d = await callGemini(`Buatkan JSA lengkap:\n- Pekerjaan: ${jsa.jobTitle}\n- Perusahaan: ${jsa.company||"-"}\n- Dept: ${jsa.department||"-"}\n- Lokasi: ${jsa.location||"Area Industri"}\n- Peralatan: ${jsa.tools||"Standar"}\n- Kondisi Khusus: ${jsa.environment||"Standar"}`, `Anda Ahli K3 Umum Indonesia (UU 1/1970, SMK3 PP 50/2012, ISO 45001). Susun tepat ${$("inputStepCount").value} tahapan JSA kronologis dalam Bahasa Indonesia profesional. Awali tiap pengendalian dengan [Eliminasi], [Substitusi], [Rekayasa], [Administrasi], atau [APD]. Gunakan skala L & S (1-5) dengan risiko sisa ideal <= 6. Kembalikan HANYA JSON sesuai skema.`);
+          Object.assign(jsa, { safetySummary: d.safetySummary || "", apdWajib: toArr(d.apdWajib), izinKerjaTerkait: toArr(d.izinKerjaTerkait), langkahKerja: normSteps(d.langkahKerja) });
+          renderAll(); saveState(); toast(`AI menyusun ${jsa.langkahKerja.length} tahapan JSA dengan sukses!`, "success"); $("jsaDocument").scrollIntoView({ behavior: "smooth" });
+        } catch { toast("Gagal menghubungi AI. Silakan coba lagi atau gunakan Templat Cepat.", "error", 5000); }
+      });
+    }
+
+    async function refineExcelWithAI() {
+      if (!xlImport.rawText.trim()) return toast("Worksheet Excel kosong, tidak ada data untuk dianalisis.", "warning");
+      await withBusy("btnRefineExcelAI","excelAiSpinner","excelAiLabel","Menganalisis Excel...","✨ Ekstrak / Rapikan via AI", async () => {
+        try {
+          const s = { type:"STRING" }, d = await callGemini(`Data mentah Excel acuan kontraktor ("${xlImport.fileName}"):\n\n${xlImport.rawText}\n\nEkstrak menjadi templat JSA lengkap sesuai skema JSON. Pertahankan tahapan, bahaya & pengendalian dari acuan; lengkapi label hierarki [Eliminasi]/[Substitusi]/[Rekayasa]/[Administrasi]/[APD], skor L & S (1-5), APD, PTW & Safety Brief bila kurang.`, "Anda Ahli K3 Indonesia. Ekstrak & susun ulang dokumen Excel JSA kontraktor menjadi JSON JSA standar (Bahasa Indonesia profesional). Kembalikan HANYA JSON valid.", { jobTitle:s, company:s, department:s, location:s, tools:s, environment:s }, ["jobTitle"]);
+          const prev = xlImport.parsed || {};
+          xlImport.parsed = { ...prev, ...Object.fromEntries(["jobTitle","company","department","location","tools","environment","safetySummary"].map(k => [k, d[k] || prev[k] || ""])), apdWajib: toArr(d.apdWajib).length ? toArr(d.apdWajib) : (prev.apdWajib || []), izinKerjaTerkait: toArr(d.izinKerjaTerkait).length ? toArr(d.izinKerjaTerkait) : (prev.izinKerjaTerkait || []), langkahKerja: normSteps(d.langkahKerja) };
+          if (!$("excelTemplateName").value.trim() && xlImport.parsed.jobTitle) $("excelTemplateName").value = xlImport.parsed.jobTitle;
+          renderExcelPreview(); toast(`AI berhasil mengekstrak & merapikan ${xlImport.parsed.langkahKerja.length} tahapan dari Excel!`, "success");
+        } catch { toast("Gagal menganalisis Excel dengan AI. Coba cek isi file atau gunakan Format Excel standar.", "error", 5000); }
+      });
+    }
+
+    /* === 7. EKSPOR PDF, EXCEL (.XLSX), CSV, SALIN & CETAK === */
+    function downloadPDF(withRisk = true) {
+      syncMetadata();
+      if (!jsa.langkahKerja.length) return toast("Tambahkan minimal 1 tahapan sebelum mengunduh PDF.", "warning");
+      if (!window.jspdf?.jsPDF) return toast("Pustaka jsPDF belum termuat.", "error");
+      const [bId, sId, lId, idle] = withRisk ? ["btnDownloadPDF","pdfSpinner","btnPdfLabel","📄 Unduh PDF"] : ["btnDownloadPDFNoRisk","pdfNoRiskSpinner","btnPdfNoRiskLabel","📄 PDF Tanpa Nilai"];
+      withBusy(bId, sId, lId, "Membuat PDF...", idle, () => new Promise(res => setTimeout(() => {
+        try {
+          const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"mm", format:"a4" });
+          const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 10, cw = pw - 20, cx = pw / 2, st = calcStats();
+          const tbl = o => doc.autoTable({ margin:{ left:m, right:m }, theme:"grid", ...o });
+          doc.setFillColor(15,23,42); doc.rect(m, m, cw, 22, "F");
+          const putLogo = (src, meta, left) => { try { const f = fitLogo(meta, 36, 14), bw = f.w + 3, bh = f.h + 2.4, bx = left ? m + 3 : pw - m - 3 - bw, by = m + (22 - bh) / 2; doc.setFillColor(255,255,255); doc.roundedRect(bx, by, bw, bh, 1.5, 1.5, "F"); doc.addImage(src, "PNG", bx + 1.5, by + 1.2, f.w, f.h); } catch {} };
+          jsa.contractorLogo ? putLogo(jsa.contractorLogo, jsa.contractorLogoMeta, true) : (doc.setFillColor(251,191,36), doc.roundedRect(m+4, m+5.5, 11, 11, 1.5, 1.5, "F"), doc.setTextColor(15,23,42), doc.setFont("helvetica","bold"), doc.setFontSize(11), doc.text("K3", m+9.5, m+12.6, { align:"center" }));
+          if (jsa.clientLogo) putLogo(jsa.clientLogo, jsa.clientLogoMeta, false);
+          doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.text("JOB SAFETY ANALYSIS (JSA)", cx, m+10, { align:"center" });
+          doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(252,211,77); doc.text("Analisis Keselamatan Pekerjaan & Pengendalian Risiko", cx, m+15.8, { align:"center" });
+          doc.setFillColor(30,41,59); doc.rect(m, m+22, cw, 6.5, "F"); doc.setFontSize(8); doc.setFont("helvetica","bold"); doc.setTextColor(226,232,240);
+          doc.text(`No. Dokumen: ${pdfTxt(jsa.docNo)}`, m+3, m+26.4); doc.setTextColor(252,211,77); doc.text(`Revisi: Rev. ${pdfTxt(jsa.revision||"00")}`, cx, m+26.4, { align:"center" }); doc.setTextColor(226,232,240); doc.text(`Tanggal: ${pdfTxt(fmtDate(jsa.date))}`, pw-m-3, m+26.4, { align:"right" });
+
+          tbl({ startY: m+30, styles:{ font:"helvetica", fontSize:7.5, cellPadding:2, lineColor:[203,213,225], lineWidth:0.2, textColor:[30,41,59] }, columnStyles:{ 0:{fontStyle:"bold",fillColor:[241,245,249],cellWidth:34}, 1:{cellWidth:cw/2-34}, 2:{fontStyle:"bold",fillColor:[241,245,249],cellWidth:34}, 3:{cellWidth:cw/2-34} }, body:[["Nama Pekerjaan",pdfTxt(jsa.jobTitle),"Perusahaan",pdfTxt(jsa.company)],["Lokasi / Area Kerja",pdfTxt(jsa.location),"Departemen / Divisi",pdfTxt(jsa.department)],["Peralatan & Material",pdfTxt(jsa.tools),"Kondisi Khusus",pdfTxt(jsa.environment)],["APD Wajib",pdfTxt(jsa.apdWajib.join(", ")),"Izin Kerja (PTW)",pdfTxt(jsa.izinKerjaTerkait.join(", "))]] });
+          const statT = withRisk ? `STATISTIK: ${st.totalSteps} Tahapan, ${st.totalHazards} Bahaya, Risiko Tinggi/Ekstrem Awal: ${st.highInitial}, Risiko Sisa Aman (<=9): ${st.safePct}%` : `RINGKASAN: ${st.totalSteps} Tahapan Kerja, ${st.totalHazards} Potensi Bahaya`;
+          tbl({ startY: doc.lastAutoTable.finalY+2.5, styles:{ fontSize:7.5, cellPadding:2.2, fillColor:[255,251,235], textColor:[120,53,15], lineColor:[245,158,11], lineWidth:0.25 }, body:[[(jsa.safetySummary ? `SAFETY BRIEF: ${pdfTxt(jsa.safetySummary)}  |  ` : "") + statT]] });
+          tbl({
+            startY: doc.lastAutoTable.finalY+3, margin:{ left:m, right:m, bottom:14 },
+            headStyles:{ fillColor:[15,23,42], textColor:255, fontStyle:"bold", fontSize:7.5, halign:"center", valign:"middle" },
+            styles:{ font:"helvetica", fontSize:7.3, cellPadding:2.2, valign:"top", lineColor:[203,213,225], lineWidth:0.2, textColor:[30,41,59] },
+            columnStyles: withRisk ? { 0:{halign:"center",cellWidth:9,fontStyle:"bold"}, 1:{cellWidth:38,fontStyle:"bold"}, 2:{cellWidth:50}, 3:{cellWidth:32}, 4:{halign:"center",valign:"middle",cellWidth:22,fontStyle:"bold"}, 5:{cellWidth:82}, 6:{halign:"center",valign:"middle",cellWidth:22,fontStyle:"bold"}, 7:{halign:"center",cellWidth:22} } : { 0:{halign:"center",cellWidth:10,fontStyle:"bold"}, 1:{cellWidth:46,fontStyle:"bold"}, 2:{cellWidth:62}, 3:{cellWidth:40}, 4:{cellWidth:95}, 5:{halign:"center",cellWidth:24} },
+            head:[withRisk ? ["No","Tahapan Pekerjaan","Potensi Bahaya","Dampak / Konsekuensi","Risiko Awal\n(L x S)","Tindakan Pengendalian (Hierarki K3)","Risiko Sisa\n(L x S)","PIC"] : ["No","Tahapan Pekerjaan","Potensi Bahaya","Dampak / Konsekuensi","Tindakan Pengendalian (Hierarki K3)","PIC"]],
+            body: jsa.langkahKerja.map((s, i) => {
+              const hz = toArr(s.potensiBahaya).map(h => `- ${pdfTxt(h)}`).join("\n") || "-", ct = toArr(s.tindakanPengendalian).map(c => `- ${pdfTxt(c)}`).join("\n") || "-";
+              if (!withRisk) return [String(i+1), pdfTxt(s.tahapan), hz, pdfTxt(s.dampakRisiko), ct, pdfTxt(s.pic)];
+              const r1 = riskInfo(s.likelihoodAwal, s.severityAwal), r2 = riskInfo(s.likelihoodAkhir, s.severityAkhir);
+              return [String(i+1), pdfTxt(s.tahapan), hz, pdfTxt(s.dampakRisiko), `${r1.score} (${r1.label})\n[${s.likelihoodAwal}x${s.severityAwal}]`, ct, `${r2.score} (${r2.label})\n[${s.likelihoodAkhir}x${s.severityAkhir}]`, pdfTxt(s.pic)];
+            }),
+            didParseCell: d => { if (withRisk && d.section === "body" && (d.column.index === 4 || d.column.index === 6)) { const rw = jsa.langkahKerja[d.row.index]; if (!rw) return; const r = d.column.index === 4 ? riskInfo(rw.likelihoodAwal, rw.severityAwal) : riskInfo(rw.likelihoodAkhir, rw.severityAkhir); d.cell.styles.fillColor = r.pdfBg; d.cell.styles.textColor = r.pdfTxt; } }
+          });
+
+          let y = doc.lastAutoTable.finalY + 5; if (y > ph - 75) { doc.addPage(); y = m + 4; }
+          if (withRisk) { doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.setTextColor(51,65,85); doc.text("Skor Risiko (L x S):  1-4 Rendah (Hijau)  |  5-9 Sedang (Kuning)  |  10-16 Tinggi (Oranye)  |  17-25 Ekstrem (Merah)", m, y); y += 3; }
+          tbl({ startY:y, headStyles:{ fillColor:[241,245,249], textColor:[15,23,42], fontStyle:"bold", fontSize:7.5, halign:"center" }, styles:{ fontSize:7.5, halign:"center", valign:"bottom", lineColor:[148,163,184], lineWidth:0.25 }, head:[["Disusun Oleh (Pengawas Lapangan)","Diperiksa Oleh (HSE Officer / Ahli K3)","Disetujui Oleh (Manajer / KTT)"]], body:[[jsa.preparedBy,jsa.reviewedBy,jsa.approvedBy].map(n => `\n\n\n${pdfTxt(n||"( ........................................ )")}\nTanda Tangan & Tanggal`)] });
+          let ty = doc.lastAutoTable.finalY + 5; if (ty > ph - 52) { doc.addPage(); ty = m + 4; }
+          doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(15,23,42); doc.text("DAFTAR HADIR SOSIALISASI / TOOLBOX MEETING (TBM) PEKERJA:", m, ty);
+          tbl({ startY:ty+3, margin:{ left:m, right:m, bottom:14 }, headStyles:{ fillColor:[226,232,240], textColor:[15,23,42], fontStyle:"bold", fontSize:7, halign:"center" }, styles:{ fontSize:7, cellPadding:2.2, minCellHeight:6.5, lineColor:[148,163,184], lineWidth:0.2 }, columnStyles:{ 0:{halign:"center",cellWidth:8}, 1:{cellWidth:50}, 2:{cellWidth:42}, 3:{cellWidth:38.5}, 4:{halign:"center",cellWidth:8}, 5:{cellWidth:50}, 6:{cellWidth:42}, 7:{cellWidth:38.5} }, head:[["No","Nama Pekerja","Jabatan / Peran","Tanda Tangan","No","Nama Pekerja","Jabatan / Peran","Tanda Tangan"]], body:[1,2,3,4,5,6].map(i => [String(i),"","","",String(i+6),"","",""]) });
+
+          const pages = doc.internal.getNumberOfPages();
+          for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setDrawColor(203,213,225); doc.line(m, ph-9, pw-m, ph-9); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(100,116,139); doc.text(`${pdfTxt(jsa.docNo)} | Rev. ${pdfTxt(jsa.revision)} | ${pdfTxt(jsa.company)}`, m, ph-5); doc.text(`Halaman ${p} dari ${pages}`, pw-m, ph-5, { align:"right" }); }
+          const fn = `JSA_${safeFile(jsa.jobTitle)}${withRisk ? "" : "_Tanpa_Risiko"}_${jsa.date || "dokumen"}.pdf`;
+          downloadBlob(doc.output("blob"), fn); toast(`PDF "${fn}" berhasil diunduh (${pages} halaman${withRisk ? "" : ", Tanpa Nilai Risiko"}).`, "success");
+        } catch (err) { toast("Gagal membuat PDF: " + err.message, "error"); } finally { res(); }
+      }, 40)));
+    }
+
+    async function exportExcelBook(fn, data, withLogos, lbl, withRisk = true) {
+      const note = withRisk ? "3 Worksheet" : "2 Worksheet, Tanpa Nilai Risiko";
+      try {
+        if (window.ExcelJS) { await buildExcelJS(fn, data, withLogos, withRisk); toast(`${lbl} "${fn}" (${note}) berhasil diunduh!`, "success"); }
+        else if (window.XLSX) { buildSheetJS(fn, data, withRisk); toast(`${lbl} "${fn}" diunduh (SheetJS).`, "success"); }
+        else throw new Error("Pustaka Excel belum termuat.");
+      } catch (err) {
+        if (window.XLSX) { try { buildSheetJS(fn, data, withRisk); toast(`${lbl} "${fn}" diunduh via fallback SheetJS.`, "success"); } catch (e2) { toast("Gagal membuat Excel: " + e2.message, "error"); } }
+        else toast("Gagal membuat Excel: " + err.message, "error");
+      }
+    }
+
+    async function downloadExcel(withRisk = true) {
+      syncMetadata();
+      if (!jsa.langkahKerja.length) return toast("Tambahkan minimal 1 tahapan sebelum mengunduh Excel.", "warning");
+      const [bId, sId, lId, idle] = withRisk ? ["btnDownloadExcel","excelSpinner","btnExcelLabel","📊 Unduh Excel (.xlsx)"] : ["btnDownloadExcelNoRisk","excelNoRiskSpinner","btnExcelNoRiskLabel","📊 Excel Tanpa Nilai"];
+      const fn = `JSA_${safeFile(jsa.jobTitle)}${withRisk ? "" : "_Tanpa_Nilai"}_${jsa.date || "dokumen"}.xlsx`;
+      await withBusy(bId, sId, lId, "Membuat Excel...", idle, () => exportExcelBook(fn, jsa, true, withRisk ? "Excel" : "Excel Tanpa Nilai", withRisk));
+    }
+
+    const downloadSampleContractorExcel = () => { const s = { ...clone(SAMPLE_NDT), date: todayISO() }; return exportExcelBook(`Format_JSA_${safeFile(s.jobTitle)}.xlsx`, s, false, "Format Excel", true); };
+
+    async function buildExcelJS(fn, data = jsa, withLogos = true, withRisk = true) {
+      const wb = new window.ExcelJS.Workbook(), st = calcStats(data.langkahKerja || []), lc = withRisk ? 14 : 6, ll = withRisk ? "N" : "F";
+      const bd = { top:{style:"thin",color:{argb:"FFCBD5E1"}}, left:{style:"thin",color:{argb:"FFCBD5E1"}}, bottom:{style:"thin",color:{argb:"FFCBD5E1"}}, right:{style:"thin",color:{argb:"FFCBD5E1"}} };
+      const fill = argb => ({ type:"pattern", pattern:"solid", fgColor:{ argb } });
+      const sty = (ws, r, c1, c2, o = {}) => { for (let c = c1; c <= c2; c++) { const cl = ws.getRow(r).getCell(c); if (o.font) cl.font = { name:"Calibri", size:9.5, ...o.font }; if (o.fill) cl.fill = fill(o.fill); if (o.align) cl.alignment = { vertical:"middle", wrapText:true, ...o.align }; if (o.border !== false) cl.border = bd; } };
+
+      const ws1 = wb.addWorksheet("JSA Utama", { pageSetup:{ paperSize:9, orientation:"landscape", fitToPage:true, fitToWidth:1, fitToHeight:0 } });
+      ws1.columns = (withRisk ? [6,25,32,22,5.5,5.5,7,11,44,5.5,5.5,7,11,16] : [6,28,36,26,52,18]).map(width => ({ width }));
+      ws1.mergeCells(`A1:${ll}1`);
+      ws1.getCell("A1").value = { richText:[{ text:"JOB SAFETY ANALYSIS (JSA)\n", font:{ name:"Calibri", size:15, bold:true, color:{argb:"FFFFFFFF"} } },{ text:"Analisis Keselamatan Pekerjaan & Pengendalian Risiko", font:{ name:"Calibri", size:10, bold:true, color:{argb:"FFFCD34D"} } }] };
+      sty(ws1, 1, 1, lc, { fill:"FF0F172A", align:{ horizontal:"center" }, border:false }); ws1.getRow(1).height = 48;
+      if (withLogos) [[data.contractorLogo, data.contractorLogoMeta, 0.15, 125, 48],[data.clientLogo, data.clientLogoMeta, withRisk ? 12.1 : 5.05, withRisk ? 125 : 110, withRisk ? 48 : 44]].forEach(([src, meta, col, mw, mh]) => { if (!src) return; try { const f = fitLogo(meta, mw, mh); ws1.addImage(wb.addImage({ base64: src.split(",")[1], extension:"png" }), { tl:{ col, row:0.12 }, ext:{ width:Math.round(f.w), height:Math.round(f.h) } }); } catch {} });
+
+      (withRisk ? ["A2:E2","F2:I2","J2:N2"] : ["A2:B2","C2:D2","E2:F2"]).forEach(rg => ws1.mergeCells(rg));
+      const mC = withRisk ? "F2" : "C2", rC = withRisk ? "J2" : "E2";
+      ws1.getCell("A2").value = `No. Dokumen: ${data.docNo||"-"}`; ws1.getCell(mC).value = `Revisi: Rev. ${data.revision||"00"}`; ws1.getCell(rC).value = `Tanggal: ${fmtDate(data.date)}`;
+      sty(ws1, 2, 1, lc, { fill:"FF1E293B", font:{ bold:true, color:{argb:"FFE2E8F0"} }, border:false });
+      ws1.getCell(mC).font = { name:"Calibri", size:9.5, bold:true, color:{argb:"FFFCD34D"} }; ws1.getCell(mC).alignment = { vertical:"middle", horizontal:"center" }; ws1.getCell(rC).alignment = { vertical:"middle", horizontal:"right" }; ws1.getRow(2).height = 20;
+
+      const sMeta = withRisk ? ["Statistik Risiko",`${st.totalSteps} Tahapan | ${st.totalHazards} Bahaya | Tinggi Awal: ${st.highInitial} | Sisa Aman: ${st.safePct}%`] : ["Ringkasan JSA",`${st.totalSteps} Tahapan | ${st.totalHazards} Potensi Bahaya`];
+      [["Nama Pekerjaan",data.jobTitle||"-","Penyusun / Pengawas",data.preparedBy||"-"],["Perusahaan",data.company||"-","Departemen / Divisi",data.department||"-"],["Lokasi / Area Kerja",data.location||"-","Kondisi Khusus",data.environment||"-"],["Peralatan & Material",data.tools||"-",sMeta[0],sMeta[1]],["APD Wajib",toArr(data.apdWajib).join(", ")||"-","Izin Kerja (PTW)",toArr(data.izinKerjaTerkait).join(", ")||"-"]].forEach((m, i) => {
+        const r = i + 3, rl = withRisk ? `I${r}` : `D${r}`, rv = withRisk ? `K${r}` : `E${r}`;
+        ws1.mergeCells(`A${r}:B${r}`); withRisk ? (ws1.mergeCells(`C${r}:H${r}`), ws1.mergeCells(`I${r}:J${r}`), ws1.mergeCells(`K${r}:N${r}`)) : ws1.mergeCells(`E${r}:F${r}`);
+        ws1.getCell(`A${r}`).value = m[0]; ws1.getCell(`C${r}`).value = m[1]; ws1.getCell(rl).value = m[2]; ws1.getCell(rv).value = m[3];
+        sty(ws1, r, 1, lc, { font:{ color:{argb:"FF0F172A"} }, align:{ horizontal:"left" } });
+        [`A${r}`, rl].forEach(a => { ws1.getCell(a).fill = fill("FFF1F5F9"); ws1.getCell(a).font = { name:"Calibri", size:9.5, bold:true }; }); ws1.getRow(r).height = 22;
+      });
+
+      let h1 = 9;
+      if (data.safetySummary?.trim()) { ws1.mergeCells(`A8:${ll}8`); ws1.getCell("A8").value = `SAFETY BRIEF: ${data.safetySummary}`; sty(ws1, 8, 1, lc, { fill:"FFFFFBEB", font:{ italic:true, color:{argb:"FF78350F"} }, align:{ horizontal:"left" } }); ws1.getRow(8).height = 28; ws1.getRow(9).height = 8; h1 = 10; } else ws1.getRow(8).height = 8;
+
+      let rc;
+      if (withRisk) {
+        const h2 = h1 + 1;
+        ["A","B","C","D","I","N"].forEach(c => ws1.mergeCells(`${c}${h1}:${c}${h2}`)); ws1.mergeCells(`E${h1}:H${h1}`); ws1.mergeCells(`J${h1}:M${h1}`);
+        Object.entries({ A:"No",B:"Tahapan Pekerjaan",C:"Potensi Bahaya",D:"Dampak / Konsekuensi",E:"Risiko Awal",I:"Tindakan Pengendalian (Hierarki K3)",J:"Risiko Sisa",N:"PIC" }).forEach(([c,v]) => ws1.getCell(`${c}${h1}`).value = v);
+        Object.entries({ E:"L",F:"S",G:"Skor",H:"Tingkat",J:"L",K:"S",L:"Skor",M:"Tingkat" }).forEach(([c,v]) => ws1.getCell(`${c}${h2}`).value = v);
+        [h1, h2].forEach(r => { sty(ws1, r, 1, 14, { fill:"FF0F172A", font:{ bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" } }); ws1.getRow(r).height = 20; });
+        rc = h2 + 1;
+      } else {
+        ws1.getRow(h1).values = ["No","Tahapan Pekerjaan","Potensi Bahaya","Dampak / Konsekuensi","Tindakan Pengendalian (Hierarki K3)","PIC"];
+        sty(ws1, h1, 1, 6, { fill:"FF0F172A", font:{ bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" } }); ws1.getRow(h1).height = 26; rc = h1 + 1;
+      }
+
+      (data.langkahKerja || []).forEach((s, idx) => {
+        const r = rc++, hz = toArr(s.potensiBahaya).map(x => `• ${x}`).join("\n") || "-", ct = toArr(s.tindakanPengendalian).map(x => `• ${x}`).join("\n") || "-";
+        if (withRisk) {
+          const r1 = riskInfo(s.likelihoodAwal, s.severityAwal), r2 = riskInfo(s.likelihoodAkhir, s.severityAkhir);
+          ws1.getRow(r).values = [idx+1, s.tahapan||"-", hz, s.dampakRisiko||"-", +s.likelihoodAwal, +s.severityAwal, { formula:`E${r}*F${r}`, result:r1.score }, { formula:`IF(G${r}>=17,"EKSTREM",IF(G${r}>=10,"TINGGI",IF(G${r}>=5,"SEDANG","RENDAH")))`, result:r1.label }, ct, +s.likelihoodAkhir, +s.severityAkhir, { formula:`J${r}*K${r}`, result:r2.score }, { formula:`IF(L${r}>=17,"EKSTREM",IF(L${r}>=10,"TINGGI",IF(L${r}>=5,"SEDANG","RENDAH")))`, result:r2.label }, s.pic||"-"];
+          sty(ws1, r, 1, 14, { font:{ color:{argb:"FF1E293B"} }, align:{ vertical:"top", horizontal:"left" } });
+          [1,5,6,7,8,10,11,12,13,14].forEach(c => ws1.getRow(r).getCell(c).alignment = { vertical:"middle", horizontal:"center", wrapText:true });
+          [[`G${r}`,`H${r}`,r1],[`L${r}`,`M${r}`,r2]].forEach(([a1,a2,ri]) => [a1,a2].forEach(a => { ws1.getCell(a).fill = fill(ri.xlBg); ws1.getCell(a).font = { name:"Calibri", size:9.5, bold:true, color:{argb:ri.xlTxt} }; }));
+        } else {
+          ws1.getRow(r).values = [idx+1, s.tahapan||"-", hz, s.dampakRisiko||"-", ct, s.pic||"-"];
+          sty(ws1, r, 1, 6, { font:{ color:{argb:"FF1E293B"} }, align:{ vertical:"top", horizontal:"left" } });
+          [1,6].forEach(c => ws1.getRow(r).getCell(c).alignment = { vertical:"middle", horizontal:"center", wrapText:true });
+        }
+        ws1.getCell(`A${r}`).font = ws1.getCell(`B${r}`).font = { name:"Calibri", size:9.5, bold:true };
+        ws1.getRow(r).height = Math.max(36, Math.min(180, Math.max(hz.split("\n").length, ct.split("\n").length, Math.ceil(ct.length / (withRisk ? 44 : 50)), 3) * 14 + 10));
+      });
+
+      const s1 = rc + 1, s2 = s1 + 1;
+      (withRisk ? [["A","D","Disusun Oleh (Pengawas Lapangan)",data.preparedBy],["E","I","Diperiksa Oleh (HSE Officer / Ahli K3)",data.reviewedBy],["J","N","Disetujui Oleh (Manajer Operasional / KTT)",data.approvedBy]] : [["A","B","Disusun Oleh (Pengawas Lapangan)",data.preparedBy],["C","D","Diperiksa Oleh (HSE Officer / Ahli K3)",data.reviewedBy],["E","F","Disetujui Oleh (Manajer Operasional / KTT)",data.approvedBy]]).forEach(([c1,c2,h,nm]) => {
+        ws1.mergeCells(`${c1}${s1}:${c2}${s1}`); ws1.mergeCells(`${c1}${s2}:${c2}${s2}`);
+        ws1.getCell(`${c1}${s1}`).value = h; ws1.getCell(`${c1}${s2}`).value = `\n\n\n${nm||"( ........................................ )"}\nTanda Tangan & Tanggal`;
+      });
+      sty(ws1, s1, 1, lc, { fill:"FFF1F5F9", font:{ bold:true }, align:{ horizontal:"center" } }); ws1.getRow(s1).height = 20;
+      sty(ws1, s2, 1, lc, { font:{ bold:true }, align:{ vertical:"bottom", horizontal:"center" } }); ws1.getRow(s2).height = 66;
+
+      const ws2 = wb.addWorksheet("Daftar Hadir TBM", { pageSetup:{ paperSize:9, orientation:"portrait", fitToPage:true, fitToWidth:1, fitToHeight:1 } });
+      ws2.columns = [7,32,26,22,24].map(width => ({ width }));
+      ws2.mergeCells("A1:E1"); ws2.getCell("A1").value = "DAFTAR HADIR SOSIALISASI JSA / TOOLBOX MEETING (TBM)";
+      sty(ws2, 1, 1, 5, { fill:"FF0F172A", font:{ size:13, bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" }, border:false }); ws2.getRow(1).height = 28;
+      [["No. Dokumen",`${data.docNo||"-"} (Rev. ${data.revision||"00"})`],["Nama Pekerjaan",data.jobTitle||"-"],["Lokasi / Tanggal",`${data.location||"-"} | ${fmtDate(data.date)}`],["Perusahaan / Dept",`${data.company||"-"} / ${data.department||"-"}`]].forEach((m,i) => { const r = i + 2; ws2.mergeCells(`A${r}:B${r}`); ws2.mergeCells(`C${r}:E${r}`); ws2.getCell(`A${r}`).value = m[0]; ws2.getCell(`C${r}`).value = m[1]; sty(ws2, r, 1, 5, { align:{ horizontal:"left" } }); ws2.getCell(`A${r}`).fill = fill("FFF1F5F9"); ws2.getCell(`A${r}`).font = { name:"Calibri", size:10, bold:true }; ws2.getRow(r).height = 20; });
+      ws2.mergeCells("A7:E7"); ws2.getCell("A7").value = "Pernyataan Pekerja: Saya telah memahami seluruh potensi bahaya & pengendalian pada JSA ini serta siap mematuhi aturan K3.";
+      sty(ws2, 7, 1, 5, { font:{ italic:true }, align:{ horizontal:"left" }, border:false }); ws2.getRow(7).height = 26;
+      ws2.getRow(8).values = ["No","Nama Lengkap Pekerja","Jabatan / Peran","Perusahaan / Divisi","Tanda Tangan"];
+      sty(ws2, 8, 1, 5, { fill:"FF1E293B", font:{ bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" } }); ws2.getRow(8).height = 22;
+      for (let i = 1; i <= 12; i++) { ws2.getRow(8+i).getCell(1).value = i; sty(ws2, 8+i, 1, 5, { align:{ horizontal:"center" } }); ws2.getRow(8+i).height = 24; }
+
+      if (withRisk) {
+        const ws3 = wb.addWorksheet("Matriks Risiko 5x5", { pageSetup:{ paperSize:9, orientation:"landscape", fitToPage:true, fitToWidth:1, fitToHeight:1 } });
+        ws3.columns = [24,18,18,18,18,18].map(width => ({ width }));
+        ws3.mergeCells("A1:F1"); ws3.getCell("A1").value = "PANDUAN MATRIKS PENILAIAN RISIKO K3 (5 × 5)";
+        sty(ws3, 1, 1, 6, { fill:"FF0F172A", font:{ size:13, bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" }, border:false }); ws3.getRow(1).height = 28;
+        ws3.getRow(3).values = ["Kemungkinan (L) \\ Keparahan (S)", ...S_OPTS];
+        sty(ws3, 3, 1, 6, { fill:"FF1E293B", font:{ bold:true, color:{argb:"FFFFFFFF"} }, align:{ horizontal:"center" } }); ws3.getRow(3).height = 24;
+        [5,4,3,2,1].forEach((lv, i) => {
+          const r = 4 + i; ws3.getRow(r).getCell(1).value = L_OPTS[lv-1]; sty(ws3, r, 1, 6, { font:{ bold:true }, align:{ horizontal:"center" } });
+          ws3.getRow(r).getCell(1).fill = fill("FFF1F5F9"); ws3.getRow(r).getCell(1).alignment = { vertical:"middle", horizontal:"left" };
+          for (let s = 1; s <= 5; s++) { const ri = riskInfo(lv, s), cl = ws3.getRow(r).getCell(s+1); cl.value = `${ri.score} (${ri.label})`; cl.fill = fill(ri.xlBg); cl.font = { name:"Calibri", size:10, bold:true, color:{argb:ri.xlTxt} }; }
+          ws3.getRow(r).height = 24;
+        });
+      }
+      downloadBlob(new Blob([await wb.xlsx.writeBuffer()], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fn);
+    }
+
+    function buildSheetJS(fn, data = jsa, withRisk = true) {
+      const wb = window.XLSX.utils.book_new();
+      const head = withRisk ? ["No","Tahapan","Potensi Bahaya","Dampak","L Awal","S Awal","Skor Awal","Tingkat Awal","Pengendalian","L Sisa","S Sisa","Skor Sisa","Tingkat Sisa","PIC"] : ["No","Tahapan","Potensi Bahaya","Dampak","Pengendalian","PIC"];
+      const rows = (data.langkahKerja || []).map((s, i) => { if (!withRisk) return [i+1,s.tahapan,toArr(s.potensiBahaya).join("; "),s.dampakRisiko,toArr(s.tindakanPengendalian).join("; "),s.pic]; const r1 = riskInfo(s.likelihoodAwal,s.severityAwal), r2 = riskInfo(s.likelihoodAkhir,s.severityAkhir); return [i+1,s.tahapan,toArr(s.potensiBahaya).join("; "),s.dampakRisiko,+s.likelihoodAwal,+s.severityAwal,r1.score,r1.label,toArr(s.tindakanPengendalian).join("; "),+s.likelihoodAkhir,+s.severityAkhir,r2.score,r2.label,s.pic]; });
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([["JOB SAFETY ANALYSIS (JSA)"],["No. Dokumen",data.docNo,"Revisi",data.revision,"Tanggal",fmtDate(data.date)],["Nama Pekerjaan",data.jobTitle,"Perusahaan",data.company,"Dept",data.department],["Lokasi",data.location,"APD Wajib",toArr(data.apdWajib).join(", "),"PTW",toArr(data.izinKerjaTerkait).join(", ")],[],head,...rows]), "JSA Utama");
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([["DAFTAR HADIR TBM"],["No","Nama Pekerja","Jabatan","Perusahaan","Tanda Tangan"],...Array.from({length:12},(_,i)=>[i+1,"","","",""])]), "Daftar Hadir TBM");
+      if (withRisk) window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet([["L \\ S",...S_OPTS],...[5,4,3,2,1].map(l => [L_OPTS[l-1],...[1,2,3,4,5].map(s => `${l*s} (${riskInfo(l,s).label})`)])]), "Matriks Risiko 5x5");
+      downloadBlob(new Blob([window.XLSX.write(wb, { bookType:"xlsx", type:"array" })], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fn);
+    }
+
+    function exportToCSV() {
+      syncMetadata();
+      if (!jsa.langkahKerja.length) return toast("Belum ada data tahapan untuk diekspor.", "warning");
+      const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [["JOB SAFETY ANALYSIS (JSA)"],["No. Dokumen",jsa.docNo,"Revisi",jsa.revision,"Tanggal",jsa.date],["Pekerjaan",jsa.jobTitle,"Perusahaan",jsa.company,"Lokasi",jsa.location],["APD Wajib",jsa.apdWajib.join("; "),"Izin Kerja",jsa.izinKerjaTerkait.join("; ")],[],["No","Tahapan","Potensi Bahaya","Dampak","L Awal","S Awal","Skor Awal","Tingkat Awal","Pengendalian","L Sisa","S Sisa","Skor Sisa","Tingkat Sisa","PIC"],...jsa.langkahKerja.map((s,i)=>{const r1=riskInfo(s.likelihoodAwal,s.severityAwal),r2=riskInfo(s.likelihoodAkhir,s.severityAkhir);return[i+1,s.tahapan,toArr(s.potensiBahaya).join(" | "),s.dampakRisiko,s.likelihoodAwal,s.severityAwal,r1.score,r1.label,toArr(s.tindakanPengendalian).join(" | "),s.likelihoodAkhir,s.severityAkhir,r2.score,r2.label,s.pic];})];
+      const fn = `JSA_${safeFile(jsa.jobTitle)}_${jsa.date || "dokumen"}.csv`;
+      downloadBlob(new Blob(["\uFEFF" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type:"text/csv;charset=utf-8;" }), fn);
+      toast(`CSV "${fn}" berhasil diunduh.`, "success");
+    }
+
+    function copyJSAText() {
+      syncMetadata();
+      const txt = [`JOB SAFETY ANALYSIS (JSA) — ${jsa.docNo||"-"} (Rev. ${jsa.revision})`,`Tanggal: ${fmtDate(jsa.date)} | Pekerjaan: ${jsa.jobTitle||"-"}`,`Perusahaan: ${jsa.company||"-"} (${jsa.department||"-"}) | Lokasi: ${jsa.location||"-"}`,`APD: ${jsa.apdWajib.join(", ")||"-"} | PTW: ${jsa.izinKerjaTerkait.join(", ")||"-"}`,jsa.safetySummary?`Safety Brief: ${jsa.safetySummary}`:"","",...jsa.langkahKerja.map((s,i)=>{const r1=riskInfo(s.likelihoodAwal,s.severityAwal),r2=riskInfo(s.likelihoodAkhir,s.severityAkhir);return `${i+1}. ${s.tahapan}\n   Bahaya: ${toArr(s.potensiBahaya).join("; ")}\n   Dampak: ${s.dampakRisiko||"-"}\n   Risiko Awal: ${s.likelihoodAwal}x${s.severityAwal}=${r1.score} (${r1.label})\n   Pengendalian: ${toArr(s.tindakanPengendalian).join("; ")}\n   Risiko Sisa: ${s.likelihoodAkhir}x${s.severityAkhir}=${r2.score} (${r2.label}) | PIC: ${s.pic||"-"}`;})].filter(Boolean).join("\n");
+      const ta = Object.assign(document.createElement("textarea"), { value: txt }); ta.style.cssText = "position:fixed;left:-9999px";
+      document.body.appendChild(ta); ta.select();
+      try { toast(document.execCommand("copy") ? "Teks JSA berhasil disalin ke clipboard!" : "Gagal menyalin otomatis.", "success"); }
+      catch { toast("Gagal menyalin otomatis. Gunakan Unduh PDF/Excel.", "warning"); } finally { ta.remove(); }
+    }
+
+    function handlePrint() {
+      syncMetadata();
+      try { let inF = false; try { inF = window.self !== window.top; } catch { inF = true; } const t0 = Date.now(); window.print(); if (inF && Date.now() - t0 < 120) toast("Iframe membatasi dialog cetak browser. Gunakan tombol 'Unduh PDF' atau 'Unduh Excel (.xlsx)'.", "warning", 6000); }
+      catch { toast("Dialog cetak diblokir sandbox. Gunakan tombol 'Unduh PDF'.", "warning", 5500); }
+    }
+
+    /* === 8. BOOTSTRAP === */
+    window.onload = function () {
+      buildStaticUI();
+      const modals = ["stepModal","tagModal","templateModal","excelImportModal","matrixModal","confirmModal"];
+      $("confirmActionBtn").addEventListener("click", () => { pendingConfirm?.(); closeModal("confirmModal"); });
+      modals.forEach(id => $(id).addEventListener("click", e => { if (e.target === $(id)) closeModal(id); }));
+      document.addEventListener("keydown", e => { if (e.key === "Escape") modals.forEach(closeModal); });
+      loadCTpl();
+      if (!loadState()) jsa = { ...jsa, ...clone(TPL.height), date: todayISO() };
+      renderAll();
+    };
+  </script>
+</body>
+</html>
